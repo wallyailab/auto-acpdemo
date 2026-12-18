@@ -35,22 +35,6 @@ class ScenarioWorkflowTest(unittest.TestCase):
         value.setdefault("cloudInstances", {}).setdefault("image", {})["imageID"] = "image-test"
         return value
 
-    def test_demo_actual_node_os(self):
-        from unittest.mock import patch
-        import json
-        spec = MODULE.validate_spec({"workflowKind":"scenario-workflow", "acpVersion":"4.4.2"},
-                                    "demo-20261215-120000-abcd")
-        nodes = [dict(privateIP=f"192.0.2.{i}") for i in range(1, 6)]
-        with tempfile.TemporaryDirectory() as tmp, patch.object(MODULE, "instances_for_groups", return_value=nodes), patch.object(MODULE.subprocess, "check_output") as probe:
-            probe.return_value = "ubuntu 22.04 5.15.0-170-generic x86_64"
-            MODULE.check_demo_os(spec, Path(tmp))
-            self.assertEqual(len(json.loads((Path(tmp)/"node-os.json").read_text())), 5)
-            for wrong in ("kylin V11 6.6 x86_64", "ubuntu 22.04 6.8.0-10-generic x86_64",
-                          "ubuntu 24.04 5.15.0-56-generic x86_64"):
-                probe.return_value = wrong
-                with self.assertRaises(ValueError):
-                    MODULE.check_demo_os(spec, Path(tmp))
-
     def test_demo_version_routing(self):
         for version, modern in [("4.3.1", False), ("4.4.99", False), ("v4.5.0", True),
                                 ("4.10.0", True), ("5.0.0", True)]:

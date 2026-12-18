@@ -4,7 +4,7 @@
 
 先查目标版本 Core 的产品清单和平台状态。4.4.2 的 MetalLB 插件、MetalLB Operator 和 Envoy Gateway Operator 随 Core 提供，无需单独下载或上传。已就绪的组件直接使用。需另行上传的扩展按完整补丁版本和架构从 AC 清单选包。
 
-默认场景为 quick-create-democluster，使用 1 台 Master 和 4 台 Worker。4.4.x 的此场景默认 Ubuntu 22.04，节点要求 5.15 generic 内核。需要 44 核、88 GiB 内存、600 GiB 磁盘。只要预览时，执行第一步即结束。已有成功平台任务时，直接用原 runId 进入第三步。
+默认场景为 quick-create-democluster，使用 1 台 Master 和 4 台 Worker。4.4.x 的此场景默认 Kylin V11（`Kylin-Server_V11-x86_64`）。需要 44 核、88 GiB 内存、600 GiB 磁盘。只要预览时，执行第一步即结束。已有成功平台任务时，直接用原 runId 进入第三步。
 
 ### 1. 预览
 
@@ -41,20 +41,18 @@ python3 deployment-job/deployment_job_manager.py status --run-id "$id"
 
 启用默认 Demo 时只提交一次 start。任务管理器在 Global 成功后立即执行 deploy-demo，持续持有任务锁，验收通过后整单才会成功。纯平台任务不启动 Demo。部署检查独立运行，保留各环节 2～30 秒的检查间隔，每 300 秒只读取本地记录并在对话中汇报。使用 --wait-report 等待，首次 Global 成功后继续同一命令直到任务结束。不要另起 Demo 进程。
 
-镜像分发完成后依次执行 Web、配置、任务、存储、监控与 HPA、网络，逐阶段验收。应用关联暂缺时每 2 秒重查，最多等待约 60 秒。归属冲突、配置漂移、删除中或失败立即阻断。最终依次检查应用归属及集群资源快照，另保留网关外部访问和持久化验证。
+镜像分发与存储、监控、网络初始化并行。通过镜像校验后，Web、配置和任务并行创建，存储及 HPA 应用分别等待自己的前置条件。应用关联暂缺时每 2 秒重查，最多等待约 60 秒。归属冲突、配置漂移、删除中或失败立即阻断。最终并行检查应用归属及集群资源快照，另保留网关外部访问和持久化验证。
 
 ```bash
 python3 deployment-job/deployment_job_manager.py status --run-id "$id"
 cat "submissions/$id/acceptance.json"
 ```
 
-同一补丁的新任务可比较 `submissions/$id/deployment-contract.json` 的 sha256。该文件记录逻辑节点、计划和环境摘要、脚本与模板摘要、执行顺序。节点 IP 和 VIP 不参与跨任务比较，同任务续跑仍校验原始配置和实例身份。发布时如需更新 `series/4.4/default-demo.json`，先审核计划、替换节点地址后的环境配置和顺序差异，不得在部署现场改写基线。
-
 查看 `submissions/$id/progress.md`、`demo-worker.log` 和 `stage-timings.json`。若 deploy-demo 失败，在原 Worker 退出、核对现场并解决故障后执行 `python3 deployment-job/deployment_job_manager.py resume --run-id "$id"`，沿用已成功平台。相同任务、节点、版本、资源提交和计划下，保存上次记录至 attempts，复用已通过的应用和每个依赖分支的连续成功步骤。先处理失败原因，再恢复。若已通过的资源被人为更改，应先按分阶段手册修复，最终实时快照和应用归属仍须通过。仅给未包含 deploy-demo 阶段的既有成功平台补装时，使用 `python3 demo-kit/quick_demo.py deploy --run-id "$id" --yes --background`。交付前复核实时状态。只有当前 status 的 acceptance 为 PASS 时才交付本次 acceptance.json 里的 url。lastRecordedStatus 仅表示历史结果。实时检查失败时先恢复连接并重查。私网入口需要可达该子网的 VPN。依赖报告在 dependencies/result.json。网络、存储、任务、应用中任何一项未完成，都不能宣布整体完成。HPA 验收只确认可获取指标，不承诺负载演练。
 
 ## 自动排障与续跑
 
-- 申请前核对 Core 和清单。默认流程在 Global 安装前依次预取，失败即停止。预取失败时运行 `python3 demo-kit/demo_resources.py --profile web` 从公开 GitHub 重新下载全部 Web 资源。每次部署和续跑均重新下载。`--check` 仅供本地诊断，不可用于部署。默认应用只用 Nginx 和 BusyBox。需补装的扩展包缺失、架构错误或版本不匹配时停止，不得用公网镜像补齐。
+- 申请前核对 Core 和清单。默认流程在 Global 安装期间并发预取。预取失败时运行 `python3 demo-kit/demo_resources.py --profile web` 从公开 GitHub 重新下载全部 Web 资源。每次部署和续跑均重新下载。`--check` 仅供本地诊断，不可用于部署。默认应用只用 Nginx 和 BusyBox。需补装的扩展包缺失、架构错误或版本不匹配时停止，不得用公网镜像补齐。
 - 依赖安装参见[4.4 标准步骤](../tools/acp-deploy-cli/demo-kit/container/dependencies.md)。先看任务目录下的 `dependencies/*-actions.json` 和 `result.json`。预取会生成 `internal-packages.json`，上传前按分支复核版本与地址。检查 `imageErrors` 及平台仓库可达性，不覆盖原有任务。
 - GatewayClass 创建和 Gateway 编程有延迟，自动轮询约 10 分钟。保留 HAVIP 绑定、MetalLB 宣告、外部 HTTP 验收。存储仍检查裸盘归属、默认类、项目标签、PVC 绑定和重建后读写。失败沿用原任务号，按分阶段手册恢复，不重新申请机器。
 - 回收时 HAVIP 查询返回 HTTP 200、业务码 900 且错误码为 Openapi.Havip.NotFound 也视为已删除。其他业务错误不放行。

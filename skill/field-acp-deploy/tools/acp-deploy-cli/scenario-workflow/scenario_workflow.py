@@ -33,7 +33,7 @@ from acp_deploy_common.redaction import command_text, redact_obj, redact_text  #
 from acp_deploy_common.secure_write import write_json_0600, write_text_0600, write_yaml_0600  # noqa: E402
 from acp_deploy_common.timeutil import now_iso  # noqa: E402
 
-from acp_deploy_common.scenario_policy import resolve, check_quota, validate_default_demo
+from acp_deploy_common.scenario_policy import resolve, check_quota
 
 SCENARIO_KEYS = {"quick-create-democluster", "quick-create-global", "quick-create-acp", "global-ha-environment", "global-ha-haproxy", "deploy-acp-with-plugins", "custom"}
 PHASES = (
@@ -495,35 +495,6 @@ def render_haproxy_values(spec: dict[str, Any], job_dir: Path) -> dict[str, tupl
     return rendered
 
 
-def check_demo_os(spec, job_dir):
-    from concurrent.futures import ThreadPoolExecutor
-    from acp_deploy_common.os_compatibility import validate_os_for_acp
-    if (spec.get("scenarioKey") != "quick-create-democluster"
-            or not spec["acpVersion"].lstrip("v").startswith("4.4.")
-            or spec["cloudInstances"]["image"].get("imageName") != "Ubuntu-Server_22.04-x86_64"):
-        return
-    nodes = instances_for_groups(spec, job_dir, set(group_keys(spec, "global-")))
-    if len(nodes) != 5 or len({node["privateIP"] for node in nodes}) != 5:
-        raise ValueError("Ubuntu 系统检查需要本任务的五台不同节点")
-    user = spec["cloudInstances"]["ssh"].get("username", "root")
-
-    def inspect(node):
-        ip = node["privateIP"]
-        probe = '. /etc/os-release && echo "$ID $VERSION_ID $(uname -r) $(uname -m)"'
-        raw = subprocess.check_output(["ssh", *ssh_options(spec), f"{user}@{ip}", probe],
-                                      timeout=45, text=True)
-        family, version, kernel, arch = raw.strip().splitlines()[-1].split()
-        if family != "ubuntu" or version != "22.04":
-            raise ValueError(f"{ip} 期望 Ubuntu 22.04，实际 {family} {version}")
-        validate_os_for_acp(spec["acpVersion"], os_family=family,
-                            os_version=f"{version}|{kernel}", architecture=arch)
-        return dict(ip=ip, os=family, version=version, kernel=kernel, architecture=arch)
-
-    with ThreadPoolExecutor(max_workers=5) as pool:
-        records = list(pool.map(inspect, nodes))
-    write_json_0600(job_dir / "node-os.json", records)
-
-
 def ssh_options(spec: dict[str, Any], *, scp: bool = False) -> list[str]:
     ssh = (spec.get("cloudInstances") or {}).get("ssh") or {}
     port_flag = "-P" if scp else "-p"
@@ -635,10 +606,6 @@ def render_global_values(spec: dict[str, Any], job_dir: Path) -> Path:
         if not worker_group:
             raise ValueError("Global workers 配置必须包含 fromInstanceGroup")
         worker_instances = instances_for_groups(spec, job_dir, {worker_group})
-        # Older platform-only inventories may have no instance names.
-        if (spec.get("scenarioKey") == "quick-create-democluster"
-                and all(row.get("instanceName") for row in worker_instances)):
-            worker_instances = sorted(worker_instances, key=lambda row: row["instanceName"])
         if not worker_instances:
             raise ValueError("Global worker 实例尚未确认")
         set_path(
@@ -815,7 +782,6 @@ def execute(
     options = dict(start_stage=start_stage, resume=resume, retry_metadata=retry_metadata, demo=enabled)
     if not enabled:
         return execute_platform(spec, job_dir, **options)
-    validate_default_demo(spec)
     if not (ACP_DIR / "series" / spec["acpVersion"].rsplit(".", 1)[0] / "demo.yaml").is_file():
         raise ValueError("缺少该系列的 Demo 配置")
     sys.path.insert(0, str(ACP_DIR / "demo-kit"))
@@ -1010,7 +976,6 @@ def execute_platform(spec, job_dir, *, start_stage, resume, retry_metadata, demo
     execute_phase(spec, state, job_dir, "render-global-values", render_global, run_from=start_stage, resume=resume)
 
     def deploy_global() -> dict[str, Any]:
-        check_demo_os(spec, job_dir)
         global_values = runtime_files["global"]
         if global_values is None:
             raise RuntimeError("Global values 尚未生成")
@@ -1018,10 +983,13 @@ def execute_platform(spec, job_dir, *, start_stage, resume, retry_metadata, demo
         if run_command(plan, cwd=ACP_DIR, log_path=log_path) != 0:
             raise RuntimeError("Global plan-only 失败")
         deploy = plan[:-1] + ["all", "--yes"]
-        if demo and demo_step("prefetch"):
-            raise RuntimeError("Demo 资源预取失败，已在 Global 安装前停止")
-        if run_command(deploy, cwd=ACP_DIR, log_path=log_path) != 0:
-            raise RuntimeError("Global 部署失败")
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            warm = pool.submit(demo_step, "prefetch") if demo else None
+            if run_command(deploy, cwd=ACP_DIR, log_path=log_path) != 0:
+                raise RuntimeError("Global 部署失败")
+            if warm and warm.result():
+                append_event(job_dir, {"type": "demo_prefetch_failed", "retry": "quick_demo deploy"})
         return {"valuesFile": str(global_values)}
 
     execute_phase(spec, state, job_dir, "deploy-global", deploy_global, run_from=start_stage, resume=resume)

@@ -34,8 +34,7 @@ inventory = guard.demo_inventory(read(job / "spec.yaml")["acpVersion"])
 resolve = partial(guard.resolve, inventory=inventory)
 expected_version = partial(guard.expected_version, inventory=inventory)
 package_actions = partial(guard.package_actions, inventory=inventory)
-from demo_checks import ordered_instances, ordered_checks
-rows = ordered_instances(read(job / "instances-state.json")["instances"])
+rows = read(job / "instances-state.json")["instances"]
 (master,) = [
     r["privateIP"] for r in rows if r["instanceName"].startswith("global-master")
 ]
@@ -44,7 +43,7 @@ workers = [
 ]
 
 
-def ssh(cmd, data=None, ip=master, *, timeout=960):
+def ssh(cmd, data=None, ip=master):
     return sp.check_output(
         [
             "ssh",
@@ -61,7 +60,7 @@ def ssh(cmd, data=None, ip=master, *, timeout=960):
         ],
         input=data,
         text=True,
-        timeout=timeout,
+        timeout=960,
     ).strip()
 
 
@@ -69,6 +68,7 @@ def call(*a, **kw):
     sp.run([sys.executable, *a], check=True, **kw)
 
 
+from batches import parallel
 from run_progress import stage, write
 from placement import placement
 from reconcile import reserve_once
@@ -78,8 +78,7 @@ from threading import Lock
 def download(archive, url):
     ssh(
         f"""set -eu; mkdir -p /root/acp-extensions; cd /root/acp-extensions
-  if ! test -s {archive} || ! tar tzf {archive} >/dev/null 2>&1; then curl -fsSL --retry 2 --max-time 850 {shlex.quote(url)} -o {archive}.part; tar tzf {archive}.part >/dev/null; mv {archive}.part {archive}; fi""",
-        timeout=3 * 850 + 180,  # three curl attempts, SSH and archive checks
+  if ! test -s {archive} || ! tar tzf {archive} >/dev/null 2>&1; then curl -fsSL --retry 2 --max-time 850 {shlex.quote(url)} -o {archive}.part; tar tzf {archive}.part >/dev/null; mv {archive}.part {archive}; fi"""
     )
 
 
@@ -101,14 +100,12 @@ if step == "prefetch":
                 if attempt == 29:
                     raise
                 time.sleep(6)
-        for name in names:
-            download(entries[name]["archive"], entries[name]["url"])
+        parallel([lambda n=n: download(entries[n]["archive"], entries[n]["url"]) for n in names])
 
     def timed(key, task):
         with stage(out.parent, key):
             task()
-    timed("web-images", images)
-    timed("extension-packages", packages)
+    parallel([lambda: timed("web-images", images), lambda: timed("extension-packages", packages)])
     sys.exit(0)
 
 envfile = out.parent / "env.yaml"
@@ -312,6 +309,7 @@ if step == "operators":
                             op["subscriptionName"] + " -o jsonpath='{.status.installedCSV}'")
             require(installed == csv_name, "安装版本与上传包不一致")
 if step == "disks":
+    from concurrent.futures import ThreadPoolExecutor
 
     existing = ssh(
         "kubectl get topolvmclusters.topolvm.cybozu.com -A --ignore-not-found -o name 2>/dev/null || true"
@@ -358,8 +356,8 @@ if step == "disks":
         )
 
     for mode in ["check"]:
-        for worker in workers:
-            prepare(worker)
+        with ThreadPoolExecutor(4) as pool:
+            list(pool.map(prepare, workers))
 
 require(re.fullmatch("[a-z0-9-]+", ns), "namespace")
 
@@ -816,17 +814,14 @@ if step == "deploy":
         "wrong project",
     )
     groups = stages(plan)
-    reusable = True
     for key, commands in groups.items():
-        passed = completed_prefix(previous, run, identity, key, commands) if reusable else []
-        reusable = len(passed) == len(commands)
-        report["checks"][key] = {"status": "PASS" if len(passed) == len(commands) else "PENDING",
+        passed = completed_prefix(previous, run, identity, key, commands)
+        report["checks"][key] = {"status": "PASS" if len(passed) == len(commands) else "RUNNING",
                                  "stages": passed}
     save()
 
     def branch(check):
         record = report["checks"][check]
-        record["status"] = "RUNNING"
         commands = groups[check]
         for command in commands[len(record["stages"]):]:
             item = {
@@ -844,8 +839,7 @@ if step == "deploy":
                 if command == "verify-network" and "config-secret" in plan.get("containerDemoIds", []):
                     wait(f"kubectl -n {ns} rollout status deployment/acp-demo-config --timeout=10s")
                 call(__file__, run, *command.split())
-            except Exception as error:
-                item["errorType"] = type(error).__name__
+            except sp.CalledProcessError:
                 item["finished"] = datetime.now(timezone.utc).isoformat()
                 record["status"] = item["status"] = "BLOCKED"
                 try:
@@ -861,18 +855,17 @@ if step == "deploy":
                         for reason in [c.get("state", {}).get("waiting", {}).get("reason")]
                         if reason in {"ImagePullBackOff", "ErrImagePull", "InvalidImageName"}
                     ]
-                except (sp.SubprocessError, ValueError, KeyError, TypeError, OSError):
+                except (sp.SubprocessError, ValueError, KeyError):
                     item["diagnostics"] = "无法读取 Pod 状态"
-                report["status"] = "BLOCKED"
                 save()
-                raise
+                break
             item["status"] = "PASS"
             item["finished"] = datetime.now(timezone.utc).isoformat()
             save()
         else:
             record["status"] = "PASS"
         save()
-    ordered_checks(groups, branch, report)
+    parallel([lambda key=key: branch(key) for key in groups])
     if any(v["status"] != "PASS" for v in report["checks"].values()):
         report["status"] = "BLOCKED"
         save()

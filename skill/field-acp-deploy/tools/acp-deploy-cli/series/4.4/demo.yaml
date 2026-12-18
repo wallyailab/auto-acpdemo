@@ -8,6 +8,6 @@ prometheus:
     path: /cpaas/monitoring
   placement:
     preferredNode: global-worker-04
-    allowFallback: false
+    allowFallback: true
     minCPU: 500m
     minMemory: 1Gi

@@ -147,6 +147,12 @@ class InstanceOwnershipTests(unittest.TestCase):
         self.assertFalse(MODULE.resource_description_matches_account("owner=sampleuser;team=other;by=ctyun-relay", CURRENT_AUTH_TOKEN))
         self.assertFalse(MODULE.resource_description_matches_account("owner=sampleuser;team=exampleteam;by=other", CURRENT_AUTH_TOKEN))
 
+    def test_missing_identity_cannot_look_like_zero_instances(self):
+        with self.patch_client()[0], mock.patch.object(MODULE, "relay_owner_identity", return_value=""), mock.patch.object(MODULE, "CtyunRelayClient") as client:
+            with self.assertRaisesRegex(SystemExit, "无法确认资源归属"):
+                MODULE.command_list(self.list_args(Path("missing.json")))
+            client.assert_not_called()
+
     def test_list_queries_api_without_local_state_and_filters_remote_description(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             state_file = Path(directory) / "missing.json"

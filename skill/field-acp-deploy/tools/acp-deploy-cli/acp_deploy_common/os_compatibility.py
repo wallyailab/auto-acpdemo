@@ -66,7 +66,7 @@ def default_os_image_for_scenario(
         raise ValueError(f"场景 {scenario_key!r} 未配置默认 OS 策略")
     series = _series_tuple(acp_version_series(acp_version))
     key = "from4.4" if series >= (4, 4) else "before4.4"
-    image = defaults.get(acp_version_series(acp_version), defaults.get(key))
+    image = defaults.get(key)
     if not image:
         raise ValueError(f"场景 {scenario_key!r} 要求显式提供 osImage")
     return str(image)
@@ -110,13 +110,12 @@ def validate_os_for_acp(
         if family_normalized != str(item.get("osFamily") or "").strip().casefold():
             continue
         pattern = str(item.get("allowedVersionPattern") or "")
-        if pattern and re.search(pattern, os_version.split("|", 1)[0].strip(), flags=re.IGNORECASE):
+        if pattern and re.search(pattern, os_version.strip(), flags=re.IGNORECASE):
             required_kernel = str(item.get("requiredKernel") or "").strip()
             if required_kernel:
                 observed_kernel = str(os_version.split("|", 1)[1] if "|" in os_version else "").strip()
-                allowed_kernel = item.get("allowedKernelPattern") or re.escape(required_kernel)
-                if observed_kernel and not re.fullmatch(allowed_kernel, observed_kernel):
-                    raise ValueError(f"ACP {version} {os_family} {os_version} 需要匹配内核 {allowed_kernel}，实际为 {observed_kernel}")
+                if observed_kernel and observed_kernel != required_kernel:
+                    raise ValueError(f"ACP {version} {os_family} {os_version} 需要内核 {required_kernel}，实际为 {observed_kernel}")
             return
         raise ValueError(f"ACP {version} {item.get('description')}")
 

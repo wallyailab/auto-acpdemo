@@ -27,7 +27,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, AskUserQuestion, TaskCreate,
 
 ## 容器应用入口
 
-默认通过 ACP **Applications（应用）** 创建。每个 Demo 作为一个 Application，将 Deployment、Service 等作为 componentTemplates 一次提交。默认五项为 acp-demo-web-basic、acp-demo-config-secret、acp-demo-jobs、acp-demo-stateful-storage、acp-demo-hpa。按上述顺序逐项提交，阶段失败立即停止。Workloads 用于查看底层实例和排障。独立 RBAC 和平台基础设施按原流程处理。
+默认通过 ACP **Applications（应用）** 创建。每个 Demo 作为一个 Application，将 Deployment、Service 等作为 componentTemplates 一次提交。默认五项为 acp-demo-web-basic、acp-demo-config-secret、acp-demo-jobs、acp-demo-stateful-storage、acp-demo-hpa。按依赖分支并发提交。Workloads 用于查看底层实例和排障。独立 RBAC 和平台基础设施按原流程处理。
 
 仅用户明确要求原生工作负载时，独立入口才设置 acp.deployment_mode 为 workloads。Applications 接口异常、组件不支持、同名组件脱离应用或归属不符时停止该项，禁止回退直建 Deployment 或自动接管旧资源。交付前核对应用及全部组件归属，并完成原有功能验收。既有 Workloads 迁移须单独规划，避免影响服务及持久卷。
 
@@ -41,9 +41,9 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, AskUserQuestion, TaskCreate,
 
 ## 默认 4.4.x Demo
 
-使用同一发布版本和补丁，固定默认场景及操作系统。不得覆盖镜像 ID、改动应用列表、跳过失败阶段或临时更换监控节点。仅在原任务恢复时复用身份匹配的成功记录。每次新部署的节点地址和 VIP 由云平台分配，比较配置时查看 submissions/$id/deployment-contract.json，地址变化不影响跨次指纹。
+参见[脚本、动态文件与人工检查清单](references/automation-coverage.md)。节点初始化沿用包内 init.sh。按麒麟流程检查 runc 归属，使用 lsblk 获取分区编号，初始化后由 Global 编排检查所有节点 SSH 恢复。
 
-1. **核对目标。** 用户要一套新 Demo 时，默认场景为 `quick-create-democluster`。4.4.x 默认使用 Ubuntu 22.04，提交前核对预览和 spec 的 imageName，向用户报告。不得静默切换系统。已有本次任务则沿用 runId，避免重复开机。仅创建平台时止于平台验收。其他版本或明确指定的场景见[平台运维细则](references/operations-routing.md)。
+1. **核对目标。** 用户要一套新 Demo 时，默认场景为 `quick-create-democluster`。4.4.x 默认使用 Kylin V11，提交前核对预览和 spec 的 imageName，向用户报告。不得静默切换系统。已有本次任务则沿用 runId，避免重复开机。仅创建平台时止于平台验收。其他版本或明确指定的场景见[平台运维细则](references/operations-routing.md)。
 2. **离线预检。** 执行 `python3 demo-kit/quick_demo.py plan --version "$version"`。按[场景流程](references/scenario-workflow.md)和[凭据说明](references/ctyun-relay-credentials.md)核对云账号、资源归属、剩余配额、SSH 密钥及网络。用完整补丁版本，禁止混用包。
 3. **创建平台。** 完整默认 Demo 须在 start 前创建 `submissions/$id/default-demo.enabled`，纯平台任务不创建。实例网络信息返回后同阶段申请并绑定 MetalLB HAVIP。Global 安装期间从 GitHub 预取 Web 镜像，同时从内网预取独立扩展包。推送扩展包前仍需核对 Absent。按[快速部署](references/quick-start.md)生成独立 spec 并通过任务管理器启动。持续跟踪平台安装和演示验收，进度反馈沿用[跟踪规则](references/operations-routing.md#部署进度反馈)。仅查询时返回快照，不重提任务。
 4. **自动部署与跟踪。** 启用默认 Demo 后，任务管理器在 Global 验收成功后立即执行同一任务的 `deploy-demo`，直至 Demo 验收完成。无需 Agent 二次启动。首次查询后按[跟踪规则](references/operations-routing.md#部署进度反馈)持续使用 status --wait-report，每五分钟在当前对话主动发送进度，跨阶段和排障时不重置计时。首次收到 globalAccess 时立即在当前对话给出完整可点击的控制台 URL、登录文件链接和 VPN 提示，说明 Demo 继续部署。不要等待五分钟或最终验收，不展示明文密码，不等待用户确认。后续每 300 秒只读汇报，部署阶段由程序独立推进。失败后核对任务状态和日志，按[快速部署](references/quick-start.md)恢复。这一步会初始化经核验的 Worker 空数据盘、部署并验证默认应用和网关、重建演示用有状态 Pod。中断后检查本次台账与现场状态，再按[分阶段手册](tools/acp-deploy-cli/demo-kit/container/dependencies.md)恢复。

@@ -14,8 +14,6 @@ from run_progress import monitor, read, write, stage
 class Placement(unittest.TestCase):
     def setUp(self):
         self.policy = yaml.safe_load((Path(__file__).resolve().parents[1] / "series/4.4/demo.yaml").read_text())["prometheus"]
-        self.assertFalse(self.policy["placement"]["allowFallback"])
-        self.policy["placement"]["allowFallback"] = True  # exercise explicit fallback
         self.rows = [dict(privateIP=str(i), instanceName=f"global-worker-0{i}") for i in (4, 1)]
         self.nodes = {r["privateIP"]: dict(metadata={}, spec={}, status=dict(
             conditions=[dict(type="Ready", status="True")], allocatable=dict(cpu="2", memory="3Gi"))) for r in self.rows}

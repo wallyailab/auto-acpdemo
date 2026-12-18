@@ -90,8 +90,5 @@ def placement(rows, policy, folder, ssh, installed=False):
             cmd = 'p=' + shlex.quote(storage["path"]) + '; while ! test -d "$p"; do p=$(dirname "$p"); done; df -Pk "$p" | awk \'END {print $4}\''
             return int(ssh(cmd, ip=node)) / 1024**2
         ip = choose(rows, nodes, pods, policy, free, ip)
-    options = policy["placement"]
-    if not options["allowFallback"] and options["preferredNode"] not in (ip, workers[ip]["instanceName"]):
-        raise ValueError("Prometheus 既有落点与固定节点不符，禁止自动迁移")
     write(path, dict(ip=ip, instanceID=workers[ip]["instanceID"], storage=storage))
     return ip

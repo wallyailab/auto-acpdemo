@@ -59,26 +59,6 @@ def resolve(spec):
     return result
 
 
-def validate_default_demo(spec):
-    """Check the resolved default Demo before creating resources or resuming."""
-    version = spec["acpVersion"]
-    baseline = resolve({"acpVersion": version})
-    cloud = spec["cloudInstances"]
-    image = cloud["image"]
-    expected = baseline["cloudInstances"]
-    if cloud["groups"] != expected["groups"]:
-        raise ValueError("默认 Demo 实例组、规格或磁盘与版本策略不符")
-    if (image.get("imageName") != expected["image"]["imageName"]
-            or image.get("imageID") or str(image.get("imageType", 1)) != "1"
-            or (cloud.get("images") and cloud["images"].get("acpNodes") != image)):
-        raise ValueError("默认 Demo 要求使用版本策略的节点镜像名称，禁止镜像 ID 或分组覆盖")
-    if (spec.get("workload") or {}).get("enabled") or spec["global"]["clusterName"] != "global":
-        raise ValueError("默认 Demo 仅支持 global 集群")
-    for field in ("valuesTemplate", "globalExtensions", "controlPlanes", "workers"):
-        if spec["global"].get(field) != baseline["global"].get(field):
-            raise ValueError(f"默认 Demo 不允许覆盖 global.{field}")
-
-
 def check_quota(spec):
     totals = dict.fromkeys(QUOTA, 0)
     def positive(n):

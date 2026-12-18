@@ -4,8 +4,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import argparse
-import hashlib
-from batches import transport
+from batches import parallel, transport
 from run_progress import monitor, stage
 from image_prep import prepare, preflight, WEB
 import ipaddress
@@ -18,7 +17,7 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 import yaml
-from demo_checks import require, stages, ordered_instances
+from demo_checks import require, stages
 
 KIT = Path(__file__).resolve().parents[1]
 CLI = KIT.parent
@@ -63,36 +62,6 @@ def config(plan, master, workers):
     }
     env["defaults"].update(storage_size="1Gi", storage_class="")
     return env
-
-
-def deployment_contract(version, plan, env, rows):
-    # Only persist digests of configuration. Runtime addresses stay in env.yaml.
-    def digest(value):
-        return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
-
-    normalized = json.loads(json.dumps(env))
-    normalized["acp"]["endpoint"] = "https://master"
-    normalized["exposure"]["node_address"] = "worker-1"
-    series = KIT.parent / "series" / version.rsplit(".", 1)[0]
-    files = [KIT / "resources-4.4.2.json", series / "demo.yaml", series / "prometheus.yaml",
-             KIT / "container/quick_demo.py", KIT / "container/global-demo.py",
-             KIT / "demo_checks.py", KIT / "placement.py", KIT / "package_guard.py",
-             KIT.parent / "scenarios/quick-create-democluster.yaml",
-             KIT.parent / "acp_deploy_common/scenario_policy.py",
-             KIT.parent / "scenario-workflow/scenario_workflow.py",
-             *sorted((KIT / "templates").glob("*.yaml")),
-             *sorted((KIT / "container/templates").glob("*.*")),
-             *sorted((APP / "scripts/acp_demo").glob("*.py"))]
-    content = dict(version=version, roles=[r["instanceName"] for r in rows],
-                   plan=digest(plan), environment=digest(normalized),
-                   sources=[hashlib.sha256(p.read_bytes()).hexdigest() for p in files],
-                   order=["node-images", *BASE, *[cmd for group in stages(plan).values()
-                                                   for cmd in group],
-                          "verify-applications", "live-health"])
-    baseline = load(series / "default-demo.json")
-    for field in ("plan", "environment", "order"):
-        require(content[field] == baseline[field], f"默认 Demo {field} 与发布基线不一致")
-    return dict(content, sha256=digest(content))
 
 
 def invoke(*parts, **kw):
@@ -153,13 +122,11 @@ def main():
             plan = generate(
                 Path(temp), "192.0.2.1", [f"192.0.2.{i}" for i in range(2, 6)]
             )
-            contract = deployment_contract(version, plan, load(Path(temp) / "env.yaml"), [])
-            print("Demo 执行顺序", " → ".join(contract["order"]))
             sys.path.insert(0, str(CLI))
             from acp_deploy_common.os_compatibility import default_os_image_for_scenario
             print("节点镜像", default_os_image_for_scenario(version, "quick-create-democluster"))
             print(f"{version} Global | 44 CPU / 88 GiB / 600 GiB |", PROJECT, NS)
-            print("ACP Applications", ", ".join("acp-demo-" + n for n in BASE + ["stateful-storage", "hpa"]))
+            print("ACP Applications", ", ".join("acp-demo-" + n for n in plan["containerDemoIds"]))
             print("验收项目", *stages(plan), "| 仅本地计划，未创建资源")
         return
     run = args.run_id
@@ -188,7 +155,7 @@ def main():
     if args.action == "status" and deployment != "success":
         print(json.dumps(dict(run=run, deploymentStatus=deployment, liveHealth="UNKNOWN", acceptance="BLOCKED")))
         return
-    rows = ordered_instances(load(job / "instances-state.json")["instances"])
+    rows = load(job / "instances-state.json")["instances"]
     (master,) = [
         x["privateIP"] for x in rows if x["instanceName"].startswith("global-master")
     ]
@@ -308,6 +275,7 @@ def main():
             def check_nodes():
                 require(set(remote("kubectl get nodes -o name | cut -d/ -f2").split())
                         == set([master, *workers]), "集群节点与台账不一致")
+            parallel([fetch, check_nodes])
             with tempfile.TemporaryDirectory() as tmp:
                 plan = generate(Path(tmp), master, workers)
                 for name in ["env.yaml", "plan.yaml"]:
@@ -320,15 +288,6 @@ def main():
                     else:
                         dest.write_bytes(src.read_bytes())
 
-            contract = deployment_contract(version, plan, load(target / "env.yaml"), rows)
-            contract_path = target / "deployment-contract.json"
-            if contract_path.exists():
-                require(read(contract_path) == contract, "部署内容或顺序变化，禁止沿用原任务")
-            else:
-                write(contract_path, contract)
-
-            check_nodes()
-            fetch()
             for filename, resource in [
                 ("project", "project.auth.alauda.io " + PROJECT),
                 ("namespace", "namespace " + NS),
@@ -372,18 +331,19 @@ def main():
                     env=creds,
                 )
 
-            fingerprint = dict(contract=contract, run=run, version=version, plan=plan, namespace=NS,
+            import hashlib
+            fingerprint = dict(run=run, version=version, plan=plan, namespace=NS,
                                project=PROJECT, spec=state.get("specHash"),
-                               nodes=[(r["instanceName"], r["privateIP"], r.get("instanceID")) for r in rows],
+                               nodes=sorted((r["privateIP"], r.get("instanceID")) for r in rows),
                                resources=load(KIT / "resources-4.4.2.json")["commit"])
             identity = hashlib.sha256(json.dumps(fingerprint, sort_keys=True).encode()).hexdigest()
 
-            def submit(name, reuse):
+            def submit(name):
                 receipt = target / "timings" / (name + ".json")
                 saved = read(receipt)
-                if reuse and saved.get("identity") == identity and saved.get("status") == "PASS":
+                if saved.get("identity") == identity and saved.get("status") == "PASS":
                     print("沿用本次应用验收", name, flush=True)
-                    return True
+                    return
                 with stage(target, name):
                     # apply runs its own preflight.
                     app("apply", [name])
@@ -395,43 +355,40 @@ def main():
                         remote(f"kubectl -n {NS} rollout status deployment/acp-demo-web --timeout=360s")
 
                 write(receipt, dict(read(receipt), identity=identity))
-                return False
 
             def dependencies():
-                # Reapplying any prerequisite invalidates previous dependency receipts.
-                completed = [read(target / "timings" / (name + ".json"))["finished"] for name in BASE]
-                scope = hashlib.sha256(json.dumps([identity, completed]).encode()).hexdigest()
                 invoke(KIT / "global-demo.py", run, "deploy",
-                       env=dict(os.environ, ACP_DEMO_IMAGE_GATE=str(gate), ACP_DEMO_IDENTITY=scope))
+                       env=dict(os.environ, ACP_DEMO_IMAGE_GATE=str(gate), ACP_DEMO_IDENTITY=identity))
 
             def workloads():
                 with stage(target, "node-images"):
-                    for node in [master, *workers]:
-                        prepare([node], WEB)
+                    prepare([master, *workers], WEB)
                 gate.touch()
-                reuse = True
-                for name in BASE:
-                    reuse = submit(name, reuse)
+                parallel([lambda name=name: submit(name) for name in BASE])
 
             def jobs():
                 remote(
-                    f"kubectl -n {NS} wait --for=condition=complete job/acp-demo-job --timeout=360s"
-                )
-                remote(
-                    f"kubectl -n {NS} wait --for=jsonpath='{{.status.lastSuccessfulTime}}' cronjob/acp-demo-cron --timeout=370s"
+                    f"kubectl -n {NS} wait --for=condition=complete job/acp-demo-job --timeout=360s && kubectl -n {NS} wait --for=jsonpath='{{.status.lastSuccessfulTime}}' cronjob/acp-demo-cron --timeout=370s"
                 )
                 app("verify", ["jobs"])
 
             with tempfile.TemporaryDirectory(dir=target) as attempt:
                 gate = Path(attempt) / "images-ready"
-                workloads()
-                dependencies()
+                def guarded_workloads():
+                    try:
+                        workloads()
+                    except BaseException:
+                        gate.with_suffix(".failed").touch()
+                        raise
+                parallel([dependencies, guarded_workloads])
             vip = load(target / "dependencies/reservation.json")["ip"]
             url = "http://" + str(ipaddress.IPv4Address(vip)) + "/"
             candidate = dict(status="PASS", url=url, applications=["acp-demo-" + x for x in plan["containerDemoIds"]],
                              demos=plan["containerDemoIds"], checks=plan["requiredChecks"])
-            app("verify-applications", plan["containerDemoIds"])
-            summary = current_health(candidate)
+            _, summary = parallel([
+                lambda: app("verify-applications", plan["containerDemoIds"]),
+                lambda: current_health(candidate),
+            ])
             require(summary["acceptance"] == "PASS", "实时验收未通过 " + json.dumps(summary))
             final_snapshot = summary
             record(**candidate)

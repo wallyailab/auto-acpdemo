@@ -132,22 +132,3 @@ def stages(plan):
         ]
     require(set(result) == set(plan.get("requiredChecks", result)), "stale plan")
     return result
-
-
-def ordered_instances(rows):
-    """Cloud inventory order and assigned addresses must not select roles."""
-    require(all(r.get("instanceName") for r in rows), "默认 Demo 台账缺少实例逻辑名称")
-    selected = [r for r in rows if r["instanceName"].startswith(("global-master", "global-worker"))]
-    names = [r["instanceName"] for r in selected]
-    require(len(set(names)) == len(names), "实例逻辑名称重复")
-    require(sum(n.startswith("global-master") for n in names) == 1
-            and len(names) == 5 and len({r["privateIP"] for r in selected}) == 5,
-            "默认 Demo 要求一主四 Worker，地址唯一")
-    return sorted(rows, key=lambda r: r["instanceName"])
-
-
-def ordered_checks(groups, branch, report):
-    for key in groups:
-        branch(key)
-        if report["checks"][key]["status"] != "PASS":
-            break

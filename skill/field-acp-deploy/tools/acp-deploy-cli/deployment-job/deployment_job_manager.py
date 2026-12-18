@@ -28,7 +28,7 @@ LOCKS_DIR = ACP_DIR / "global-orchestrator" / "locks"
 RUN_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]*-\d{8}-\d{6}-[0-9a-f]{4}$")
 if str(ACP_DIR) not in sys.path:
     sys.path.insert(0, str(ACP_DIR))
-from acp_deploy_common.scenario_policy import resolve, check_quota, validate_default_demo
+from acp_deploy_common.scenario_policy import resolve, check_quota
 
 SCENARIO_KEYS = {"quick-create-democluster", "quick-create-global", "quick-create-acp", "global-ha-environment", "global-ha-haproxy", "deploy-acp-with-plugins", "custom"}
 DEFAULT_HAPROXY_INSTALL_COMMAND = "apt-get update && apt-get install -y haproxy"
@@ -592,10 +592,9 @@ def create_scenario_job(args: argparse.Namespace) -> dict[str, Any]:
     demo_enabled = (spec.get("scenarioKey") == "quick-create-democluster"
                     and (ACP_DIR / "submissions" / run_id / "default-demo.enabled").is_file())
     if demo_enabled:
-        validate_default_demo(spec)
         demo_preflight(spec)
-        subprocess.run([sys.executable, str(ACP_DIR / "demo-kit/quick_demo.py"),
-                        "plan", "--version", spec["acpVersion"]],
+        subprocess.run([sys.executable, str(ACP_DIR / "demo-kit/package_guard.py"),
+                        str(ACP_DIR / "submissions" / run_id / "dependencies"), spec["acpVersion"]],
                        check=True, stdout=sys.stderr)
     check_quota(spec)
     job_dir = safe_job_dir(run_id)

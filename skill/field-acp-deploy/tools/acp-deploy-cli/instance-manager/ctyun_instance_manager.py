@@ -2086,6 +2086,8 @@ def command_list(args: argparse.Namespace) -> dict[str, Any]:
     ak, sk = load_credentials()
     current_credential_fingerprint = credential_fingerprint(ak)
     auth_token = relay_owner_identity(ak)
+    if not account_identity_from_auth_token(auth_token):
+        raise SystemExit("无法确认资源归属，请加载可信账号标识或设置 CTYUN_OWNER_LEDGER 指向同账号台账")
     client = CtyunRelayClient(args.endpoint, ak, sk, timeout=args.timeout)
     requested_page_size = args.page_size
     api_page_size = min(requested_page_size, MAX_INSTANCE_LIST_API_PAGE_SIZE)

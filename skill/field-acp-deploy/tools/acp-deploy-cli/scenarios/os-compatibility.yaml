@@ -62,7 +62,6 @@ scenarioDefaults:
     before4.4: Kylin-Server_V10_SP3_2403-x86_64
     from4.4: Kylin-Server_V11-x86_64
   quick-create-democluster:
-    "4.4": Ubuntu-Server_22.04-x86_64
     before4.4: Kylin-Server_V10_SP3_2403-x86_64
     from4.4: Kylin-Server_V11-x86_64
   quick-create-global:

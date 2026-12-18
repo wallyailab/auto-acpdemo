@@ -2,9 +2,9 @@
 
 [Demo 模块与部署入口](field-acp-deploy/tools/acp-deploy-cli/demo-kit/README.md)
 
-## 1.2.3 部署说明
+## 1.2.5 部署说明
 
-4.4.x 默认 Demo 选择 Ubuntu 22.04。新机器需有 Git 和 HTTPS 网络访问、内网访问、Relay 凭据、可信账号归属和 ~/.ssh/id_rsa 密钥对。详见[新建前检查](field-acp-deploy/references/quick-start.md)。默认任务按五分钟刻度报告，失败恢复仅重跑未通过的步骤及其后续步骤。4.4.2 既有实测环境为 Kylin V11，Ubuntu 新默认值仍需完整云端验证。
+4.4.x 默认 Demo 选择 Kylin V11。新机器需有 Git 和 HTTPS 网络访问、内网访问、Relay 凭据、可信账号归属和 ~/.ssh/id_rsa 密钥对。详见[新建前检查](field-acp-deploy/references/quick-start.md)。默认任务按五分钟刻度报告，失败恢复仅重跑未通过的步骤及其后续步骤。默认镜像为 `Kylin-Server_V11-x86_64`。
 
 ## 版本适配
 

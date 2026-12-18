@@ -24,11 +24,8 @@ class DeploymentJobManagerTest(unittest.TestCase):
                 spec, _, identity = MODULE.inspect_scenario_spec(path, "demo-20261215-120000-abcd")
                 self.assertEqual(identity, "scenario:quick-create-democluster")
                 image = spec["cloudInstances"]["image"]
-                if version == "4.4.2":
-                    self.assertEqual(image["imageName"], "Ubuntu-Server_22.04-x86_64")
-                    self.assertFalse(image.get("imageID"))
-                else:
-                    self.assertEqual(image["imageName"], "Kylin-Server_V11-x86_64")
+                self.assertEqual(image["imageName"], "Kylin-Server_V11-x86_64")
+                self.assertFalse(image.get("imageID"))
                 self.assertEqual(sum(g["count"] for g in spec["cloudInstances"]["groups"]), count)
                 self.assertEqual(MODULE.check_quota(spec)["maxDiskGiB"], 600)
 
