@@ -4,7 +4,7 @@
 
 部署适配按系列维护。同一系列的补丁默认共用流程和模板。当前 4.4.x 系列以 4.4.2 为实测基线，执行前请核对[适配范围与版本要求](skill/README.md#版本适配)。
 
-公开版基于 Skill 1.2.5。4.4.2 默认使用 Kylin V11。新建前核对目标区域的镜像、授权身份和可用配额，详见[自动化覆盖范围](skill/field-acp-deploy/references/automation-coverage.md)。
+公开版基于 Skill 1.2.6。4.4.2 默认使用 Kylin V11。新建前核对目标区域的镜像、授权身份和可用配额，详见[自动化覆盖范围](skill/field-acp-deploy/references/automation-coverage.md)。
 
 ## 首次使用
 
@@ -19,12 +19,30 @@ cp -n config.example.json ~/.config/acp-demo/site.json
 填写本机 site.json。relay、packages、catalog、mirror 分别填写云中继、安装包、产品目录和镜像代理的主机名及可选端口，不含协议和路径。bucket 为安装包桶名。region、vpc、subnet 使用目标云环境的实际 ID。核对目标区域可用镜像目录。凭据仅通过环境或本机密钥管理工具注入，禁止放在配置中。
 
 ```sh
+python3 -m venv ~/.local/share/acp-demo/venv
+. ~/.local/share/acp-demo/venv/bin/activate
+python3 -m pip install --prefer-binary -r skill/field-acp-deploy/tools/acp-deploy-cli/requirements.txt
 python3 configure.py ~/.config/acp-demo/site.json ~/.local/share/acp-demo/4.4.2
 cd ~/.local/share/acp-demo/4.4.2/skill/field-acp-deploy/tools/acp-deploy-cli
 python3 demo-kit/quick_demo.py plan --version 4.4.2
 ```
 
 使用生成目录中的 SKILL.md 继续部署。生成器拒绝覆盖现有安装。升级时使用新目录，在原目录续跑已有任务。运行目录可能包含平台密码、SSH 私钥副本和集群配置，请勿上传、打包或共享。配置演示使用的随机值保存在 ~/.local/state/acp-demo 下。
+
+## 1.2.6 使用说明
+
+用 Git 匿名读取镜像。云端操作另外需要通过组织核验的身份和个人云凭据。详见[身份与首次部署](skill/field-acp-deploy/references/ctyun-relay-credentials.md)。从空环境开始时不需要已有任务目录。
+
+在上面生成的 CLI 目录内，用以下命令找回当前任务。查询不会创建或恢复云资源。
+
+```sh
+python3 deployment-job/deployment_job_manager.py status --latest
+```
+
+- 任务恢复优先使用原 runId。安装状态已成功时，续跑跳过节点初始化和安装提交。安装器在断网期间退出时，可用同一次安装的完整日志和实时平台检查联合验证。证据不充分时停止。
+- 请求资源前核验身份、SSH 密钥、包站和现有实例。实例清单无法证明独立云盘和其他资源的剩余额度，最终配额以云端为准。
+- 工作负载清单只保存脱敏副本。历史版本生成的原始文件需要单独保护。
+- 适用范围为 ACP 4.4.2、Kylin V11 和默认容器 Demo。完整 DevOps 和其他系统版本不在本次实机验证范围内。
 
 ## Demo 镜像下载
 

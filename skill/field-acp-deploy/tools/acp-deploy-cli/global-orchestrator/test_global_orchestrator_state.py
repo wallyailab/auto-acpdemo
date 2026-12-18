@@ -832,3 +832,16 @@ class OrchestratorStateTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class CompletedInstall(unittest.TestCase):
+    def test_bad_init_record_must_not_reinitialize(self):
+        stages={name:dict(status='success') for name in MODULE.RESUME_STAGE_ORDER}
+        stages['initNodes']['status']='failed'
+        stages['verify']['status']='failed'
+        self.assertEqual(MODULE.resume_stage_from_state({'stages':stages},False),'verify')
+
+    def test_changed_instance_and_collection_time(self):
+        node = dict(ip="192.0.2.1", role="worker", instanceID="a")
+        self.assertTrue(MODULE.same_nodes([node],[dict(node,validatedAt="later")]))
+        self.assertFalse(MODULE.same_nodes([node],[dict(node,instanceID="replacement")]))
+        self.assertFalse(MODULE.same_nodes(None,[node]))

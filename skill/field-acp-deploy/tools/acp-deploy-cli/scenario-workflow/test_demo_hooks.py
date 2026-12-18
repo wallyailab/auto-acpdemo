@@ -42,6 +42,7 @@ class DemoHooks(unittest.TestCase):
                             status="PASS", run=run, url="http://192.0.2.10/")))
                         return 0
                     action = cmd[-1]
+                    if action == "--yes": self.assertIn("--resume",cmd)
                     calls.append(action)
                     if enabled and action in ("--yes", "prefetch"):
                         gate.wait()

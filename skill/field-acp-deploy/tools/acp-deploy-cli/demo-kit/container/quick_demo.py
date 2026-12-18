@@ -380,7 +380,8 @@ def main():
                     except BaseException:
                         gate.with_suffix(".failed").touch()
                         raise
-                parallel([dependencies, guarded_workloads])
+                # Surface the workload error before any derived image-gate failures.
+                parallel([guarded_workloads, dependencies])
             vip = load(target / "dependencies/reservation.json")["ip"]
             url = "http://" + str(ipaddress.IPv4Address(vip)) + "/"
             candidate = dict(status="PASS", url=url, applications=["acp-demo-" + x for x in plan["containerDemoIds"]],

@@ -323,3 +323,24 @@ class HavipBusinessError(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class FirstUse(unittest.TestCase):
+    def test_no_prior_jobs(self):
+        with mock.patch.dict("os.environ", {"ANTHROPIC_AUTH_TOKEN": CURRENT_AUTH_TOKEN},clear=True):
+            self.assertIn("owner=sampleuser",MODULE.resource_description_for_account(
+                MODULE.relay_owner_identity(CURRENT_AK)))
+
+    def test_absent_identity(self):
+        with mock.patch.dict("os.environ",{},clear=True):
+            with self.assertRaises(SystemExit):
+                MODULE.resource_description_for_account(MODULE.relay_owner_identity(CURRENT_AK))
+
+    def test_new_ledger_can_be_verified(self):
+        with tempfile.TemporaryDirectory() as root:
+            file=str(Path(root)/"ledger.json")
+            detail=dict(instanceID="fixture",instanceDescription="owner=sampleuser;team=exampleteam;by=ctyun-relay")
+            MODULE.update_state_for_create(file,dict(instances=[detail],creatorCredentialFingerprint=CURRENT_FINGERPRINT))
+            with mock.patch.dict("os.environ",{"CTYUN_OWNER_LEDGER":file},clear=True):
+                self.assertEqual(MODULE.relay_owner_identity(CURRENT_AK),"exampleteam_sampleuser")
+                with self.assertRaises(SystemExit):
+                    MODULE.relay_owner_identity("another-account")

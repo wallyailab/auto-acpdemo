@@ -525,16 +525,14 @@ def state_path_from_values(values: dict[str, Any], spec: dict[str, Any], overrid
 
 def write_outputs(values: dict[str, Any], spec: dict[str, Any], resources: list[dict[str, Any]]) -> tuple[Path, Path]:
     manifest_file, redacted_file = output_paths(values, spec)
-    manifest_file.parent.mkdir(parents=True, exist_ok=True)
-    redacted_file.parent.mkdir(parents=True, exist_ok=True)
-    manifest_file.write_text(dump_manifest(resources), encoding="utf-8")
-    redacted_file.write_text(dump_manifest(redact(resources)), encoding="utf-8")
-    try:
-        manifest_file.chmod(0o600)
-        redacted_file.chmod(0o600)
-    except OSError:
-        pass
-    return manifest_file, redacted_file
+    # kubectl consumes the raw manifest via stdin. Never persist a key copy.
+    import os
+    import tempfile
+    redacted_file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", dir=redacted_file.parent, delete=False) as tmp:
+        tmp.write(dump_manifest(redact(resources)))
+    os.replace(tmp.name, redacted_file)
+    return redacted_file, redacted_file
 
 
 def ssh_options(machine: dict[str, Any], values: dict[str, Any]) -> list[str]:

@@ -105,7 +105,7 @@ python3 workload-cluster/workload_cluster.py \
 - SSH privateKey；
 - SSH username。
 
-业务集群创建前应从本次 Global 的 `registry-admin` Secret 拿最新 registry 凭据；多套 ACP 的 registry 密码不同，不要把某套环境的密码写成共享默认值。终端只输出脱敏 manifest。完整 manifest 只写入 `output.manifestFile`，默认权限 `0600`，不要提交或发送到公共渠道。
+业务集群创建前应从本次 Global 的 `registry-admin` Secret 拿最新 registry 凭据；多套 ACP 的 registry 密码不同，不要把某套环境的密码写成共享默认值。终端只输出脱敏 manifest。完整内容在内存中通过标准输入交给 kubectl。仅保存权限为 0600 的脱敏副本。
 
 ## 验证
 

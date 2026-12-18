@@ -8,6 +8,21 @@ import image_prep as ip
 
 
 class ImageTests(unittest.TestCase):
+    def test_recheck_after_lost_import_response(self):
+        with patch.object(ip, "payload", return_value=b"test"), patch.object(ip.time, "sleep"), \
+             patch.object(ip, "remote", side_effect=[sp.CalledProcessError(41, "probe"),
+                          sp.TimeoutExpired("import", 420), b"ok"]) as remote:
+            ip.prepare(["node"], {"target": "digest"})
+            self.assertEqual([len(c.args) for c in remote.call_args_list], [2, 3, 2])
+            self.assertEqual(remote.call_args_list[0], remote.call_args_list[2])
+
+    def test_retry_is_bounded(self):
+        with patch.object(ip, "payload", return_value=b"test"), patch.object(ip.time, "sleep"), \
+             patch.object(ip, "remote", side_effect=sp.CalledProcessError(255, "probe")) as remote:
+            with self.assertRaisesRegex(RuntimeError, "SSH 重试失败"):
+                ip.prepare(["node"], {"target": "digest"})
+            self.assertEqual(remote.call_count, 2)
+
     def test_bundle(self):
         with patch.object(ip.sp, "run", side_effect=AssertionError):
             ip.preflight()

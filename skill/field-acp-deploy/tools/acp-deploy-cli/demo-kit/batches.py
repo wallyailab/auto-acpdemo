@@ -30,7 +30,7 @@ def transport(folder):
     info = sockets.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
         raise PermissionError("SSH 连接目录权限异常")
-    mux = f"-o ControlMaster=auto -o ControlPersist=60 -o ControlPath={sockets}/%C"
+    mux = f"-o ControlMaster=auto -o ControlPersist=60 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -o ControlPath={sockets}/%C-{os.getpid()}"
     for tool in ("ssh", "scp"):
         exe = shlex.quote(shutil.which(tool))
         opt = shlex.quote("UserKnownHostsFile=" + str(folder / "known_hosts"))

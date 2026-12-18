@@ -408,6 +408,7 @@ def update_state_for_create(state_file: str, result: dict[str, Any]) -> None:
         instance_record = {
             "instanceID": instance_id,
             "instanceName": instance.get("instanceName"),
+            "description": resource_description_value(instance) or existing_instance.get("description"),
             "displayName": instance.get("displayName"),
             "privateIP": instance.get("privateIP"),
             "instanceStatus": instance_status,

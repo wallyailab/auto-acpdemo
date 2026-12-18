@@ -130,13 +130,12 @@ global:
 
 ## Secrets 处理
 
-生成的完整 manifest 包含 registry password 和 SSH privateKey，只写入 `output.manifestFile`，默认权限为 `0600`，不要提交或发送到公共渠道。
+生成的完整 manifest 包含 registry password 和 SSH privateKey，仅在内存中生成。磁盘仅保存权限为 0600 的脱敏副本。
 
 终端默认只输出脱敏 manifest：
 
 ```yaml
 output:
-  manifestFile: workload-cluster/output/workload-1-manifest.yaml
   redactedManifestFile: workload-cluster/output/workload-1-manifest.redacted.yaml
 ```
 

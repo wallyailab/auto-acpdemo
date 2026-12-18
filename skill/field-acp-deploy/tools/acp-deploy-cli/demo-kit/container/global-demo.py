@@ -516,14 +516,7 @@ def online():
         ],
         workers, groups,
     )
-    for node in workers:
-        require(
-            any(
-                d["name"] == "topolvm.cybozu.com"
-                for d in get("csinode " + node)["spec"]["drivers"]
-            ),
-            node + " CSI missing",
-        )
+    management.wait_drivers(get, workers)
 
 
 if step == "default":

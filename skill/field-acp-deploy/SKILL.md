@@ -39,6 +39,10 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, AskUserQuestion, TaskCreate,
 
 按[存储安装顺序](tools/acp-deploy-cli/demo-kit/container/dependencies.md)先核对节点与安装包，再安装 Storage Essentials，经 StorageFoundation 启用 TopoLVM，创建 StorageCluster，最后配置存储类和 PVC。控制台需要 acp-storage/acp-storage-operator 和 nativestor-system/topolvm-operator 两个同名订阅。禁止追加 -subs 或直接创建底层 TopolvmCluster。验收须核对管理层、设备、卷读写和 Local Storage 页面。发现旧订阅时先核实已有卷和资源归属，不自动删除或重装。
 
+## 处理会话中断
+
+用户要求继续时先在原部署目录执行 `python3 deployment-job/deployment_job_manager.py status --latest`。核对 runId、工作进程和阶段。若有多个任务，优先使用会话中已确认的编号。进程仍在运行则继续跟踪；失败时先查最后一项错误，再用原任务恢复。禁止通过新建任务处理连接中断。网络中断时保留任务，恢复后核对现场和安装证据。除非明确授权，禁止回收资源。
+
 ## 默认 4.4.x Demo
 
 参见[脚本、动态文件与人工检查清单](references/automation-coverage.md)。节点初始化沿用包内 init.sh。按麒麟流程检查 runc 归属，使用 lsblk 获取分区编号，初始化后由 Global 编排检查所有节点 SSH 恢复。

@@ -8,6 +8,7 @@ import re
 import subprocess as sp
 import json
 import tarfile
+import time
 
 WEB = {
     "docker.io/library/busybox:1.36.1": "sha256:b7f3d86d6e84fc17718c48bcde1450807faa2d56704205c697b4bd5df7b9e29f",
@@ -114,18 +115,33 @@ echo "{checksum}  $file" | sha256sum -c -
 ctr -n k8s.io images import --platform linux/amd64 "$file"
 """ + command
 
-        def distribute(node):
+        def attempt(node):
             try:
                 remote(node, command)
                 return
             except sp.CalledProcessError as exc:
+                if exc.returncode == 255:
+                    raise
                 if exc.returncode != 41:
                     reason = {42:"已有标签摘要冲突",43:"节点缺少已有的 ctr 或 crictl"}.get(exc.returncode,"节点检查失败")
                     raise RuntimeError(f"{node} {target} {reason}") from exc
             try:
                 remote(node, install, data)
             except sp.CalledProcessError as exc:
+                if exc.returncode == 255:
+                    raise
                 raise RuntimeError(f"{node} {target} 导入或摘要验收失败") from exc
+
+        def distribute(node):
+            for retry in (False, True):
+                try:
+                    # Always probe again. A lost response may follow a successful import.
+                    return attempt(node)
+                except (sp.TimeoutExpired, sp.CalledProcessError) as exc:
+                    if retry:
+                        raise RuntimeError(f"{node} {target} SSH 重试失败，请检查网络并恢复原任务") from exc
+                    print(f"{node} {target} SSH 中断，10 秒后重新核对摘要", flush=True)
+                    time.sleep(10)
 
         with ThreadPoolExecutor(4) as pool:
             list(pool.map(distribute, nodes))

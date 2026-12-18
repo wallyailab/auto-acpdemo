@@ -982,7 +982,7 @@ def execute_platform(spec, job_dir, *, start_stage, resume, retry_metadata, demo
         plan = [sys.executable, "-u", str(GLOBAL_ORCHESTRATOR), "--values", str(global_values), "--step", "plan-only"]
         if run_command(plan, cwd=ACP_DIR, log_path=log_path) != 0:
             raise RuntimeError("Global plan-only 失败")
-        deploy = plan[:-1] + ["all", "--yes"]
+        deploy = plan[:-1] + ["all", "--resume", "--yes"]
         from concurrent.futures import ThreadPoolExecutor
         with ThreadPoolExecutor(max_workers=1) as pool:
             warm = pool.submit(demo_step, "prefetch") if demo else None

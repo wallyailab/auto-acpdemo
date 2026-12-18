@@ -713,6 +713,14 @@ def run_child(
     return result.returncode
 
 
+def same_nodes(recorded, current):
+    def identities(rows):
+        return sorted((str(row.get("instanceID") or ""), str(row.get("ip") or ""),
+                       str(row.get("role") or "")) for row in rows)
+    return bool(recorded and current and all(row.get("instanceID") and row.get("ip")
+                for row in current) and identities(recorded) == identities(current))
+
+
 def prepare(
     values_path: Path,
     args: argparse.Namespace,
@@ -737,6 +745,12 @@ def prepare(
         print("SSH_AUTH_WARNING:", ssh_auth["warning"])
     instance_state = load_instance_state(instance_state_file)
     validated_nodes = validate_instances(values, instance_state)
+    state = load_state(state_file)
+    if state.get("stages", {}).get("installGlobal", {}).get("status") == "success":
+        if (state.get("valuesFile") != str(values_path)
+                or state.get("instanceStateFile") != str(instance_state_file)
+                or not same_nodes(state.get("nodes"), validated_nodes)):
+            raise ValueError("已安装平台的节点或配置路径与当前任务不一致，拒绝复用")
 
     node_init_values = build_node_init_values(values)
     platform_install_values = build_platform_install_values(values)
@@ -745,7 +759,6 @@ def prepare(
     write_yaml(platform_values_file, platform_install_values)
     write_yaml(global_extensions_values_file, global_extensions_values)
 
-    state = load_state(state_file)
     state.update(
         {
             "version": 1,
@@ -1719,11 +1732,12 @@ def wait_for_ssh_recovery(values: dict[str, Any], targets: list[dict[str, Any]])
     while pending:
         for ip, target in list(pending.items()):
             command = ssh_command(target, values, "true")
-            result = run_recorded_command(
-                command,
-                as_int(get(values, "ssh.connectTimeout", 10), 10) + 5,
-                print_output=False,
-            )
+            try:
+                result = run_recorded_command(
+                    command, as_int(get(values, "ssh.connectTimeout", 10), 10) + 5,
+                    print_output=False)
+            except subprocess.TimeoutExpired:
+                continue
             if result.returncode == 0:
                 recovered.append({"ip": ip, "recoveredAt": now_iso()})
                 pending.pop(ip)
@@ -2255,7 +2269,10 @@ def resume_stage_from_state(
 ) -> str | None:
     """返回恢复时第一个未完成阶段；已完成阶段由调用方跳过。"""
     stages = state.get("stages") or {}
+    installed = (stages.get("installGlobal") or {}).get("status") == "success"
     for stage in RESUME_STAGE_ORDER:
+        if installed and RESUME_STAGE_ORDER.index(stage) <= RESUME_STAGE_ORDER.index("installGlobal"):
+            continue
         status = str((stages.get(stage) or {}).get("status") or "unknown")
         if status not in {"success", "skipped"}:
             if stage == "installGlobal" and not retry_install_global:

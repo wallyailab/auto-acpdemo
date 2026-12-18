@@ -332,6 +332,7 @@ def check_installer_progress(
     require_success: bool = True,
     result_file: str | Path = "",
     expected_values_file: str = "",
+    evidence_access=None,
 ) -> dict[str, Any]:
     if not endpoint:
         return check_result("installer-progress", "skipped", "installer endpoint not configured")
@@ -343,6 +344,24 @@ def check_installer_progress(
         if not result_file:
             raise
         persisted = persisted_installer_success(result_file, endpoint, expected_values_file)
+        if (not persisted["ready"] and evidence_access and require_success
+                and isinstance(getattr(exc, "reason", exc), ConnectionRefusedError)
+                and persisted["progress"].get("inferredFrom") == "installer-shutdown-after-console-ready"):
+            from .installer_evidence import confirm
+
+            def logs():
+                host = evidence_access["host"]
+                address = host["ip"]
+                target = host.get("username", "root") + "@" + address
+                pattern = ("/var/lib/nerdctl/*/volumes/default/*/_data/log/pods/"
+                           "cpaas-system_cpaas-installer-*/cpaas-installer/*.log")
+                command = r"grep -hE '\[(Success|Failed)\]' " + pattern
+                return run_checked(["ssh", *ssh_options(host), target, command],
+                                   timeout, print_output=False).stdout
+
+            ended = confirm(result_file, endpoint, expected_values_file, evidence_access, logs)
+            return check_result("installer-progress", "success", "同一安装任务的 0–12 步日志完整",
+                                ready=True, source="installer-log", completedAt=ended)
         if not persisted["ready"]:
             raise RuntimeError(
                 "installer endpoint 不可达，且持久化 result 未通过同 run 校验"
@@ -479,6 +498,7 @@ def global_checks(
                 require_ready,
                 installer_result_file,
                 installer_values_file,
+                access if include_kubernetes_checks and console_url else None,
             ),
         ]
     if include_kubernetes_checks:

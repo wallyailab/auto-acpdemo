@@ -555,6 +555,12 @@ def start_scenario_worker(
 
 def demo_preflight(spec):
     """Fail before opening an order, including on a clean deployment machine."""
+    if not (ACP_DIR / ".configured").is_file():
+        raise ValueError("请先运行 configure.py，在生成目录内启动")
+    import importlib.util
+    for name in ("yaml", "cryptography", "requests"):
+        if not importlib.util.find_spec(name):
+            raise ValueError(f"缺少 {name}，请在虚拟环境安装 requirements.txt")
     import shutil
     for tool in ("git", "ssh", "scp", "ssh-keygen"):
         if not shutil.which(tool):
@@ -576,7 +582,24 @@ def demo_preflight(spec):
     git = subprocess.run(["git", "ls-remote", "--exit-code", lock["repo"], "refs/heads/" + lock["branch"]],
                          env=dict(os.environ, GIT_TERMINAL_PROMPT="0"), capture_output=True, timeout=45)
     if git.returncode:
-        raise ValueError("无法读取私有 Demo 仓库，请检查 Git HTTPS 权限和网络")
+        raise ValueError("无法匿名读取公开 Demo 仓库，请检查 Git 和 HTTPS 网络")
+    import contextlib
+    from acp_deploy_common.recovery import capacity
+    from acp_deploy_common.scenario_policy import QUOTA
+    sys.path.insert(0, str(ACP_DIR / "demo-kit"))
+    from package_guard import BASE
+    with urllib.request.urlopen(BASE, timeout=20) as response:
+        if response.status != 200:
+            raise RuntimeError("安装包站点未就绪")
+    args = cloud.build_parser().parse_args(["list", "--page-size", "50"])
+    with open(os.devnull,"w") as sink, contextlib.redirect_stdout(sink):
+        listing = cloud.command_list(args)
+    if not listing["responses"] or any(
+            str(page.get("statusCode")) != "800" or not isinstance(page.get("returnObj", {}).get("results"),list)
+            for page in listing["responses"]):
+        raise ValueError("云端实例清单不完整")
+    capacity(listing["instances"], check_quota(spec), QUOTA)
+    print("已核对云主机清单，独立云盘及实际配额仍以云端为准", file=sys.stderr)
     print("本次节点镜像", spec["cloudInstances"]["image"], file=sys.stderr)
 
 
@@ -592,6 +615,11 @@ def create_scenario_job(args: argparse.Namespace) -> dict[str, Any]:
     demo_enabled = (spec.get("scenarioKey") == "quick-create-democluster"
                     and (ACP_DIR / "submissions" / run_id / "default-demo.enabled").is_file())
     if demo_enabled:
+        for other in JOBS_DIR.glob("*/job-state.json"):
+            old = load_json(other, {})
+            if (old.get("scenarioKey") == spec["scenarioKey"] and
+                    old.get("status") in ("running", "queued")):
+                raise RuntimeError(f"已有任务 {other.parent.name}，请先用 status --latest 核对")
         demo_preflight(spec)
         subprocess.run([sys.executable, str(ACP_DIR / "demo-kit/package_guard.py"),
                         str(ACP_DIR / "submissions" / run_id / "dependencies"), spec["acpVersion"]],
@@ -690,6 +718,9 @@ def stage_statuses(orchestrator_state: dict[str, Any]) -> dict[str, str]:
 
 
 def command_status(args: argparse.Namespace) -> int:
+    from acp_deploy_common.recovery import latest, durations
+    if getattr(args, "latest", False):
+        args.run_id = latest(JOBS_DIR)
     reporting = getattr(args, "wait_report", False)
     wait = getattr(args, "wait_global", 0)
     if reporting:
@@ -736,6 +767,8 @@ def command_status(args: argparse.Namespace) -> int:
             "username": ac_login.get("username") or "",
         }
         folder = ACP_DIR / "submissions" / args.run_id
+        if state.get("createdAt"):
+            output["elapsed"] = durations(job_dir, state, datetime.now(timezone.utc).isoformat())
         if folder.is_dir():
             from run_progress import stage_rows, now, read
             output["timings"] = stage_rows(folder, state, now())
@@ -1217,8 +1250,10 @@ def parse_args() -> argparse.Namespace:
     start.add_argument("--yes", action="store_true", help="确认启动后台 Worker")
     for name in ("status", "logs", "resume", "verify"):
         item = sub.add_parser(name)
-        item.add_argument("--run-id", required=True)
+        identifier = item.add_mutually_exclusive_group(required=True)
+        identifier.add_argument("--run-id")
         if name == "status":
+            identifier.add_argument("--latest", action="store_true", help="优先找回正在运行的任务")
             item.add_argument("--wait-report", action="store_true",
                               help="等到任务开始后的下一个五分钟刻度，平台完成或任务终止时立即返回")
             item.add_argument("--wait-global", type=int, default=0, metavar="SECONDS",

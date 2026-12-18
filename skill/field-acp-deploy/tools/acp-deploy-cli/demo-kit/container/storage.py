@@ -82,3 +82,21 @@ def console_ready(remote, workers, version):
     if not ready(sf, version):
         raise ValueError("StorageFoundation 未就绪")
     return groups(json.loads(resources[offset:]), workers)
+
+
+def wait_drivers(get, workers, attempts=45, delay=5):
+    if not workers:
+        raise ValueError("缺少存储 Worker")
+    for attempt in range(attempts):
+        missing = []
+        for node in workers:
+            spec = get("csinode " + node).get("spec") or {}
+            drivers = spec.get("drivers") or []
+            if not any(isinstance(d, dict) and d.get("name") == "topolvm.cybozu.com"
+                       for d in drivers):
+                missing.append(node)
+        if not missing:
+            return
+        if attempt + 1 < attempts:
+            time.sleep(delay)
+    raise TimeoutError("TopoLVM CSI 未注册: " + ", ".join(missing))

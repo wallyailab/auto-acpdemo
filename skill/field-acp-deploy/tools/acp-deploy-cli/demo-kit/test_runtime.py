@@ -132,3 +132,15 @@ class LoginReport(unittest.TestCase):
                     self.assertIn("https://example.test",body)
                     self.assertIn("platform-access.txt",body)
                     self.assertNotIn("fixture-must-not-appear",body)
+
+class DriverRecovery(unittest.TestCase):
+    def test_transient(self):
+        from container.storage import wait_drivers
+        lookup=Mock(side_effect=[{'spec':{'drivers':None}}, {}, {'spec':{'drivers':[{'name':'topolvm.cybozu.com'}]}}])
+        wait_drivers(lookup,['worker'],attempts=3,delay=0)
+        self.assertEqual(lookup.call_count,3)
+
+    def test_absent(self):
+        from container.storage import wait_drivers
+        with self.assertRaisesRegex(TimeoutError,'worker'):
+            wait_drivers(lambda _: {'spec':{'drivers':None}},['worker'],attempts=2,delay=0)

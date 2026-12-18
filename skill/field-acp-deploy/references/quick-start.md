@@ -56,3 +56,12 @@ cat "submissions/$id/acceptance.json"
 - 依赖安装参见[4.4 标准步骤](../tools/acp-deploy-cli/demo-kit/container/dependencies.md)。先看任务目录下的 `dependencies/*-actions.json` 和 `result.json`。预取会生成 `internal-packages.json`，上传前按分支复核版本与地址。检查 `imageErrors` 及平台仓库可达性，不覆盖原有任务。
 - GatewayClass 创建和 Gateway 编程有延迟，自动轮询约 10 分钟。保留 HAVIP 绑定、MetalLB 宣告、外部 HTTP 验收。存储仍检查裸盘归属、默认类、项目标签、PVC 绑定和重建后读写。失败沿用原任务号，按分阶段手册恢复，不重新申请机器。
 - 回收时 HAVIP 查询返回 HTTP 200、业务码 900 且错误码为 Openapi.Havip.NotFound 也视为已删除。其他业务错误不放行。
+
+
+### 4. 会话恢复与计时
+
+任务编号遗失时，`status --latest` 优先查找当前目录中最新的运行任务，否则返回最新记录。确认编号后使用 `status --run-id "$id" --wait-report`。此命令仅读取任务状态。命令行及对话重连不影响还在运行的后台进程。
+
+返回的 elapsed 包含总时长 wallSeconds、扣除时长 excludedSeconds 和有效时长 effectiveSeconds。统计仅扣除能从事件确定的失败到续跑间隔，以及通过完整安装日志校验的云端结束到本机恢复确认之间的等待。重叠区间合并，正常云端执行时间保留。没有记录的限额和网络延迟不会凭空估算。
+
+当 Installer 端口已关闭且回执仅标记为控制台可达时，验收会从本次 Master 检查安装日志的时间范围、顺序和全部 0 至 12 步成功记录。缺少或混有失败记录会阻止交付。仍需实时通过节点、组件和控制台检查。CSI 注册延迟时按节点等待，超时列出仍未注册的节点。

@@ -2,7 +2,11 @@
 
 [Demo 模块与部署入口](field-acp-deploy/tools/acp-deploy-cli/demo-kit/README.md)
 
-## 1.2.5 部署说明
+## 1.2.6 部署说明
+
+网络或会话中断后，先用部署任务管理器的 `status --latest` 找回任务，检查任务 ID 和进程状态。进程存活时继续观察。任务失败后，先恢复网络，再按快速部署文档恢复同一个任务。不要重复申请资源。
+
+耗时统计自动扣除有记录的任务失败到恢复间隔，以及有安装日志佐证的完成后等待时间。进程存活时发生的 VPN 超时可能仍计入耗时，单独统计时应保留网络探测记录并避免重复扣除。
 
 4.4.x 默认 Demo 选择 Kylin V11。新机器需有 Git 和 HTTPS 网络访问、内网访问、Relay 凭据、可信账号归属和 ~/.ssh/id_rsa 密钥对。详见[新建前检查](field-acp-deploy/references/quick-start.md)。默认任务按五分钟刻度报告，失败恢复仅重跑未通过的步骤及其后续步骤。默认镜像为 `Kylin-Server_V11-x86_64`。
 
