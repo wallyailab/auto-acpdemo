@@ -1,0 +1,20 @@
+schemaVersion: 1
+
+# 真实运行时复制为 haproxy/values/values-<runId>.yaml；不要把实际 IP 写回本模板。
+scenario: global-ha-haproxy
+
+global:
+  listenAddress: __GLOBAL_LISTEN_ADDRESS__
+  controlPlanes:
+    - __GLOBAL_CP_1_IP__
+    - __GLOBAL_CP_2_IP__
+    - __GLOBAL_CP_3_IP__
+
+stats:
+  enabled: false
+  bind: __STATS_BIND_ADDRESS__
+  username: ""
+  password: ""
+
+output:
+  configFile: haproxy/output/<runId>/haproxy.cfg

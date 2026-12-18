@@ -1,0 +1,53 @@
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+CLI = Path(__file__).resolve().parent
+REF = CLI.parents[1] / "references"
+
+
+class DemoSelectionTest(unittest.TestCase):
+    def plan(self, *names):
+        lines = (REF / "demo-selection.md").read_text().splitlines()
+        if names:
+            for i, line in enumerate(lines):
+                if line.startswith(("| 0 |", "| 1 |")):
+                    lines[i] = "| " + str(int(line.split("|")[3].strip() in names)) + line[3:]
+        with tempfile.TemporaryDirectory() as tmp:
+            selection = Path(tmp) / "selection.md"
+            output = Path(tmp) / "plan.json"
+            selection.write_text("\n".join(lines))
+            subprocess.run([sys.executable, str(CLI / "demo-plan.py"),
+                            "--catalog", str(REF / "demo-catalog.yaml"),
+                            "--selection", str(selection), "--output", str(output)],
+                           stdout=subprocess.DEVNULL, check=True)
+            plan = json.loads(output.read_text())
+            self.assertEqual(plan["executionStatus"], "READY")
+            return plan
+
+    def test_app_only(self):
+        plan = self.plan("应用部署")
+        self.assertEqual([row["key"] for row in plan["selected"]], ["app-deploy"])
+        self.assertTrue({"Deployment", "ConfigMap", "Secret", "PVC"} <= set(plan["selected"][0]["includes"]))
+        self.assertEqual(plan["containerDemoIds"], ["web-basic", "config-secret", "stateful-storage", "hpa", "jobs"])
+        self.assertNotIn("ctyun-ip-reservation", plan["dependencySet"])
+
+    def test_exposure(self):
+        plan = self.plan("服务暴露")
+        self.assertTrue(plan["selected"][-1]["autoSelected"])
+        self.assertEqual(plan["containerDemoIds"], self.plan()["containerDemoIds"])
+
+    def test_all(self):
+        plan = self.plan("应用部署", "服务暴露", "安全与可观测性", "发布与回滚")
+        self.assertEqual(len(set(plan["containerDemoIds"])), 9)
+        self.assertEqual(len(plan["containerDemoIds"]), 9)
+
+    def test_default_gates(self):
+        plan = self.plan()
+        self.assertEqual(plan["deploymentStatus"], "NOT_RUN")
+        self.assertEqual(set(plan["requiredChecks"]), {"verify-storage", "verify-network", "verify-hpa"})
+        self.assertTrue({"acp-storage-operator", "topolvm-operator", "metrics-server", "metallb-operator", "metallb", "envoy-gateway-operator"} <= set(plan["dependencySet"]))
+        self.assertNotIn("verify-network", self.plan("应用部署")["requiredChecks"])

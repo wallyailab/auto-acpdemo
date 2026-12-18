@@ -1,0 +1,28 @@
+{
+  "plan": "402e3dc714a031741279f7948aaf237acf3f96aca5c135c80371535f1a94fe28",
+  "environment": "555cdbb81aaa71cda7015f4095edf1da4b33cb8046a83048818615fddd4c768e",
+  "order": [
+    "node-images",
+    "web-basic",
+    "config-secret",
+    "jobs",
+    "disks",
+    "operators acp-storage-operator topolvm-operator",
+    "storage",
+    "default",
+    "pvc",
+    "persistence",
+    "verify-storage",
+    "operators prometheus",
+    "metrics",
+    "hpa",
+    "verify-hpa",
+    "reserve",
+    "operators gatewayapi-plugin metallb-operator metallb envoy-gateway-operator",
+    "network",
+    "havip",
+    "verify-network",
+    "verify-applications",
+    "live-health"
+  ]
+}

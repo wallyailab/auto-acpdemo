@@ -1,0 +1,1536 @@
+{
+  "regionID": "00000000000000000000000000000000",
+  "updatedAt": "2026-11-14",
+  "images": [
+    {
+      "imageID": "34f04c7c-5881-46d4-8028-86aa09fda1b4",
+      "imageName": "openEuler-24.03-LTS-SP1",
+      "aliases": [
+        "openeuler-24.03-SP1",
+        "openEuler-24.03-SP1",
+        "openEuler-24.03-LTS-SP1",
+        "欧拉24.03SP1"
+      ],
+      "imageType": 0,
+      "osFamily": "openEuler",
+      "osVersion": "24.03-LTS-SP1",
+      "architecture": "amd64",
+      "defaultUser": "root",
+      "postCreateInjectSshKey": true,
+      "defaultPasswordEnv": "ACP_OPENEULER_IMAGE_PASSWORD"
+    },
+    {
+      "imageID": "14e1f24e-9ffe-4fbe-b1c9-002628dd266a",
+      "imageName": "Rocky-9.8",
+      "aliases": [
+        "rocky-9.8",
+        "Rocky Linux 9.8",
+        "RockyLinux-9.8"
+      ],
+      "imageType": 0,
+      "osFamily": "Rocky",
+      "osVersion": "9.8",
+      "architecture": "amd64",
+      "defaultUser": "root"
+    },
+    {
+      "imageID": "931c0aa1-71a5-45d7-b1aa-8120fab20db5",
+      "imageName": "AlmaLinuxOS-8.10-aarch64",
+      "aliases": [
+        "AlmaLinux OS 8.10 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "AlmaLinux",
+      "osVersion": "8.10",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "AlmaLinux OS 8.10 64 位 ARM 版"
+    },
+    {
+      "imageID": "65dcb804-f512-4eaa-8d70-582f2e124c85",
+      "imageName": "AlmaLinuxOS-8.10-x86_64",
+      "aliases": [
+        "AlmaLinux OS 8.10 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "AlmaLinux",
+      "osVersion": "8.10",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "AlmaLinux OS 8.10 64 位"
+    },
+    {
+      "imageID": "de12baa0-f123-4945-839a-d79efb9ef047",
+      "imageName": "AlmaLinuxOS-9.4-aarch64",
+      "aliases": [
+        "AlmaLinux OS 9.4 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "AlmaLinux",
+      "osVersion": "9.4",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "AlmaLinux OS 9.4 64 位 ARM 版"
+    },
+    {
+      "imageID": "ca207c90-5c69-4c86-b506-1aa765ad4905",
+      "imageName": "AlmaLinuxOS-9.4-x86_64",
+      "aliases": [
+        "AlmaLinux OS 9.4 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "AlmaLinux",
+      "osVersion": "9.4",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "AlmaLinux OS 9.4 64 位"
+    },
+    {
+      "imageID": "79db992b-1e39-42bc-83fa-bf2b8cd33b6a",
+      "imageName": "AlmaLinuxOS-9.5-aarch64",
+      "aliases": [
+        "AlmaLinux OS 9.5 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "AlmaLinux",
+      "osVersion": "9.5",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "AlmaLinux OS 9.5 64 位 ARM 版"
+    },
+    {
+      "imageID": "837d8bc0-b39b-4f4b-89d7-0cf0647c2527",
+      "imageName": "AlmaLinuxOS-9.5-x86_64",
+      "aliases": [
+        "AlmaLinux OS 9.5 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "AlmaLinux",
+      "osVersion": "9.5",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "AlmaLinux OS 9.5 64 位"
+    },
+    {
+      "imageID": "ca4c31e4-0c0c-4d3e-a63b-5db20e0b2773",
+      "imageName": "AlmaLinuxOS-9.6-aarch64",
+      "aliases": [
+        "AlmaLinux OS 9.6 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "AlmaLinux",
+      "osVersion": "9.6",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "AlmaLinux OS 9.6 64 位 ARM 版"
+    },
+    {
+      "imageID": "d4fe48fb-9378-4f82-a3b2-34bcd29c3470",
+      "imageName": "AlmaLinuxOS-9.6-x86_64",
+      "aliases": [
+        "AlmaLinux OS 9.6 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "AlmaLinux",
+      "osVersion": "9.6",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "AlmaLinux OS 9.6 64 位"
+    },
+    {
+      "imageID": "50e24350-d262-4c2c-b9fe-d5027095d4eb",
+      "imageName": "AnolisOS-7.9_GA_RHCK-x86_64",
+      "aliases": [
+        "Anolis OS 7.9 GA RHCK 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Anolis",
+      "osVersion": "7.9 GA",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Anolis OS 7.9 GA RHCK 64 位"
+    },
+    {
+      "imageID": "556ba0f7-b1e1-4fd9-950b-06a26693b026",
+      "imageName": "AnolisOS-8.10_GA_ANCK-aarch64",
+      "aliases": [
+        "Anolis OS 8.10 GA ANCK 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "Anolis",
+      "osVersion": "8.10 GA",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "Anolis OS 8.10 GA ANCK 64 位 ARM 版"
+    },
+    {
+      "imageID": "3ebd2303-c31e-4a65-bbb5-5e994520ce28",
+      "imageName": "AnolisOS-8.10_GA_RHCK-aarch64",
+      "aliases": [
+        "Anolis OS 8.10 GA RHCK 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "Anolis",
+      "osVersion": "8.10 GA",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "Anolis OS 8.10 GA RHCK 64 位 ARM 版"
+    },
+    {
+      "imageID": "a8bffa1c-3e89-4172-95f3-82918bebcd2d",
+      "imageName": "AnolisOS-8.10_GA_ANCK-x86_64",
+      "aliases": [
+        "Anolis OS 8.10 GA ANCK 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Anolis",
+      "osVersion": "8.10 GA",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Anolis OS 8.10 GA ANCK 64 位"
+    },
+    {
+      "imageID": "300f68f6-fc70-448b-b9fe-8540ec1c301e",
+      "imageName": "AnolisOS-8.10_GA_RHCK-x86_64",
+      "aliases": [
+        "Anolis OS 8.10 GA RHCK 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Anolis",
+      "osVersion": "8.10 GA",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Anolis OS 8.10 GA RHCK 64 位"
+    },
+    {
+      "imageID": "978e04e3-e273-4ef8-804a-caca2f4ec966",
+      "imageName": "AnolisOS-8.4_GA_RHCK-x86_64",
+      "aliases": [
+        "Anolis OS 8.4 GA RHCK 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Anolis",
+      "osVersion": "8.4 GA",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Anolis OS 8.4 GA RHCK 64 位"
+    },
+    {
+      "imageID": "5db5edb1-c903-4dc7-b956-27c732ce0ff0",
+      "imageName": "AnolisOS-8.6_QU1_RHCK-x86_64",
+      "aliases": [
+        "Anolis OS 8.6 QU1 RHCK 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Anolis",
+      "osVersion": "8.6 QU1",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Anolis OS 8.6 QU1 RHCK 64 位"
+    },
+    {
+      "imageID": "18480193-5ed1-4775-a6bf-838718966bad",
+      "imageName": "AnolisOS-8.9_GA_ANCK-aarch64",
+      "aliases": [
+        "Anolis OS 8.9 GA ANCK 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "Anolis",
+      "osVersion": "8.9 GA",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "Anolis OS 8.9 GA ANCK 64 位 ARM 版"
+    },
+    {
+      "imageID": "1c058ef9-75dc-4c67-b190-e0e89e3b9ad8",
+      "imageName": "AnolisOS-8.9_GA_RHCK-aarch64",
+      "aliases": [
+        "Anolis OS 8.9 GA RHCK 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "Anolis",
+      "osVersion": "8.9 GA",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "Anolis OS 8.9 GA RHCK 64 位 ARM 版"
+    },
+    {
+      "imageID": "a1529a92-e670-43e5-86b2-8e7ebcac4b83",
+      "imageName": "AnolisOS-8.9_GA_ANCK-x86_64",
+      "aliases": [
+        "Anolis OS 8.9 GA ANCK 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Anolis",
+      "osVersion": "8.9 GA",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Anolis OS 8.9 GA ANCK 64 位"
+    },
+    {
+      "imageID": "48027283-6618-4c3d-9a46-999fbadc0e90",
+      "imageName": "AnolisOS-8.9_GA_RHCK-x86_64",
+      "aliases": [
+        "Anolis OS 8.9 GA RHCK 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Anolis",
+      "osVersion": "8.9 GA",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Anolis OS 8.9 GA RHCK 64 位"
+    },
+    {
+      "imageID": "f6acd54f-dbc1-4ff3-9a84-da3d8c249b45",
+      "imageName": "CentOS-Linux_6.8-x86_64",
+      "aliases": [
+        "CentOS Linux 6.8 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "CentOS",
+      "osVersion": "6.8",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "CentOS Linux 6.8 64 位"
+    },
+    {
+      "imageID": "f04cb31d-709e-4ef9-a11a-f433eb9b8bab",
+      "imageName": "CentOS-Linux_7.0-x86_64",
+      "aliases": [
+        "CentOS Linux 7.0 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "CentOS",
+      "osVersion": "7.0",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "CentOS Linux 7.0 64 位"
+    },
+    {
+      "imageID": "e11890ea-d8e7-403c-b600-a49dd9258fa2",
+      "imageName": "CentOS-Linux_7.2-x86_64",
+      "aliases": [
+        "CentOS Linux 7.2 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "CentOS",
+      "osVersion": "7.2",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "CentOS Linux 7.2 64 位"
+    },
+    {
+      "imageID": "c0600454-4c5e-4b30-9185-16937f9f9cc8",
+      "imageName": "CentOS-Linux_7.3-x86_64",
+      "aliases": [
+        "CentOS Linux 7.3 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "CentOS",
+      "osVersion": "7.3",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "CentOS Linux 7.3 64 位"
+    },
+    {
+      "imageID": "ab6f935f-d5fb-4ae6-bcfd-15dc0ef99101",
+      "imageName": "CentOS-Linux_7.4-x86_64",
+      "aliases": [
+        "CentOS Linux 7.4 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "CentOS",
+      "osVersion": "7.4",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "CentOS Linux 7.4 64 位"
+    },
+    {
+      "imageID": "1de8d6c3-3ef2-492b-b4d5-e2fa80fd8988",
+      "imageName": "CentOS-Linux_7.5-x86_64",
+      "aliases": [
+        "CentOS Linux 7.5 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "CentOS",
+      "osVersion": "7.5",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "CentOS Linux 7.5 64 位"
+    },
+    {
+      "imageID": "40fac19a-5f5f-4bfd-9aa7-007f612bf3f6",
+      "imageName": "CentOS-Linux_7.6-x86_64",
+      "aliases": [
+        "CentOS Linux 7.6 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "CentOS",
+      "osVersion": "7.6",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "CentOS Linux 7.6 64 位"
+    },
+    {
+      "imageID": "173e2d46-03e4-4d08-ba01-fb2f308bac28",
+      "imageName": "CentOS-Linux_7.7-x86_64",
+      "aliases": [
+        "CentOS Linux 7.7 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "CentOS",
+      "osVersion": "7.7",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "CentOS Linux 7.7 64 位"
+    },
+    {
+      "imageID": "79da3267-eab5-41f5-88bd-668068ae3309",
+      "imageName": "CentOS-Linux_7.8-x86_64",
+      "aliases": [
+        "CentOS Linux 7.8 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "CentOS",
+      "osVersion": "7.8",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "CentOS Linux 7.8 64 位"
+    },
+    {
+      "imageID": "f74acea8-803e-4451-a910-392c89819705",
+      "imageName": "CentOS-Linux_7.9-x86_64",
+      "aliases": [
+        "CentOS Linux 7.9 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "CentOS",
+      "osVersion": "7.9",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "CentOS Linux 7.9 64 位"
+    },
+    {
+      "imageID": "78b12c05-591f-4758-bf2c-8ead2998c07e",
+      "imageName": "CentOS-Linux_8.0-x86_64",
+      "aliases": [
+        "CentOS Linux 8.0 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "CentOS",
+      "osVersion": "8.0",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "CentOS Linux 8.0 64 位"
+    },
+    {
+      "imageID": "86b51bbc-26c1-4116-8cd2-98ade99e37af",
+      "imageName": "CentOS-Linux_8.1-x86_64",
+      "aliases": [
+        "CentOS Linux 8.1 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "CentOS",
+      "osVersion": "8.1",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "CentOS Linux 8.1 64 位"
+    },
+    {
+      "imageID": "3b0adce3-7c86-4e64-8500-a61279723944",
+      "imageName": "CentOS-Linux_8.2-x86_64",
+      "aliases": [
+        "CentOS Linux 8.2 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "CentOS",
+      "osVersion": "8.2",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "CentOS Linux 8.2 64 位"
+    },
+    {
+      "imageID": "378cae40-39aa-4b38-a65c-6923c1d4cfbf",
+      "imageName": "CentOS-Linux_8.4-x86_64",
+      "aliases": [
+        "CentOS Linux 8.4 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "CentOS",
+      "osVersion": "8.4",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "CentOS Linux 8.4 64 位"
+    },
+    {
+      "imageID": "396e3fd9-7adc-413f-8928-f690ea4dc4ef",
+      "imageName": "CentOS-Stream_8-x86_64",
+      "aliases": [
+        "CentOS Stream 8 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "CentOS Stream",
+      "osVersion": "8",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "CentOS Stream 8 64 位"
+    },
+    {
+      "imageID": "121c978e-1386-4609-b460-3460613b631f",
+      "imageName": "CentOS-Stream_9-x86_64",
+      "aliases": [
+        "CentOS Stream 9 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "CentOS Stream",
+      "osVersion": "9",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "CentOS Stream 9 64 位"
+    },
+    {
+      "imageID": "ad824dc8-41cd-4288-947a-5fb9f9fa81c1",
+      "imageName": "CTyunOS-2.0.1-aarch64",
+      "aliases": [
+        "CTyunOS 2.0.1 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "CTyunOS",
+      "osVersion": "2.0.1",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "CTyunOS 2.0.1 64 位 ARM 版"
+    },
+    {
+      "imageID": "dfad9c5e-0776-4b43-9a25-aeb727c48150",
+      "imageName": "CTyunOS-2.0.1-x86_64",
+      "aliases": [
+        "CTyunOS 2.0.1 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "CTyunOS",
+      "osVersion": "2.0.1",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "CTyunOS 2.0.1 64 位"
+    },
+    {
+      "imageID": "e346f97b-a0f1-4dd6-a64f-9bcb0962dd25",
+      "imageName": "CTyunOS-22.06-aarch64",
+      "aliases": [
+        "CTyunOS 22.06 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "CTyunOS",
+      "osVersion": "22.06",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "CTyunOS 22.06 64 位 ARM 版"
+    },
+    {
+      "imageID": "2c019db7-17fb-4668-b926-24ebe495aab4",
+      "imageName": "CTyunOS-22.06-x86_64",
+      "aliases": [
+        "CTyunOS 22.06 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "CTyunOS",
+      "osVersion": "22.06",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "CTyunOS 22.06 64 位"
+    },
+    {
+      "imageID": "01b92abb-2537-4191-9521-1aab8a648fe0",
+      "imageName": "CTyunOS-23.01-aarch64",
+      "aliases": [
+        "CTyunOS 23.01 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "CTyunOS",
+      "osVersion": "23.01",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "CTyunOS 23.01 64 位 ARM 版"
+    },
+    {
+      "imageID": "336155c9-5f9a-42f6-a2a4-9a504715b10d",
+      "imageName": "CTyunOS-23.01-x86_64",
+      "aliases": [
+        "CTyunOS 23.01 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "CTyunOS",
+      "osVersion": "23.01",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "CTyunOS 23.01 64 位"
+    },
+    {
+      "imageID": "16fde826-b39e-40f2-9629-6503ae04bde7",
+      "imageName": "Debian-10.0-x86_64",
+      "aliases": [
+        "Debian 10.0 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Debian",
+      "osVersion": "10.0",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Debian 10.0 64 位"
+    },
+    {
+      "imageID": "59c921dd-84c4-4c44-85d6-843661422540",
+      "imageName": "Debian-11.1-x86_64",
+      "aliases": [
+        "Debian 11.1 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Debian",
+      "osVersion": "11.1",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Debian 11.1 64 位"
+    },
+    {
+      "imageID": "c6c3893b-4cd6-4175-8cc1-4856a6f837e4",
+      "imageName": "Debian-12.12-aarch64",
+      "aliases": [
+        "Debian 12.12 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "Debian",
+      "osVersion": "12.12",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "Debian 12.12 64 位 ARM 版"
+    },
+    {
+      "imageID": "096cdc3d-fe13-4e10-9c65-5d9aaff0871b",
+      "imageName": "Debian-12.12-x86_64",
+      "aliases": [
+        "Debian 12.12 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Debian",
+      "osVersion": "12.12",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Debian 12.12 64 位"
+    },
+    {
+      "imageID": "35970261-fe52-4544-9862-6ea8ee2da0b7",
+      "imageName": "Debian-12.7-x86_64",
+      "aliases": [
+        "Debian 12.7 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Debian",
+      "osVersion": "12.7",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Debian 12.7 64 位"
+    },
+    {
+      "imageID": "c5d04321-0a90-40ee-8ad9-cc2c6febd62d",
+      "imageName": "Debian-12.8-x86_64",
+      "aliases": [
+        "Debian 12.8 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Debian",
+      "osVersion": "12.8",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Debian 12.8 64 位"
+    },
+    {
+      "imageID": "a247b65b-8433-40a4-a4ac-1895ed5276c2",
+      "imageName": "Debian-13.1-aarch64",
+      "aliases": [
+        "Debian 13.1 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "Debian",
+      "osVersion": "13.1",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "Debian 13.1 64 位 ARM 版"
+    },
+    {
+      "imageID": "4d930774-a894-4b32-8287-abe30eb94ea5",
+      "imageName": "Debian-13.1-x86_64",
+      "aliases": [
+        "Debian 13.1 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Debian",
+      "osVersion": "13.1",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Debian 13.1 64 位"
+    },
+    {
+      "imageID": "401fbbd1-c449-4a52-bb67-472faed32eb2",
+      "imageName": "Debian-13.3-x86_64",
+      "aliases": [
+        "Debian 13.3 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Debian",
+      "osVersion": "13.3",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Debian 13.3 64 位"
+    },
+    {
+      "imageID": "acbf9e85-9b53-4c13-a869-459925bcc8c0",
+      "imageName": "Debian-13.4-x86_64",
+      "aliases": [
+        "Debian 13.4 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Debian",
+      "osVersion": "13.4",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Debian 13.4 64 位"
+    },
+    {
+      "imageID": "8254fb7a-28cf-4675-a9b4-2a9f31f7e59a",
+      "imageName": "Debian-9.0-x86_64",
+      "aliases": [
+        "Debian 9.0 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Debian",
+      "osVersion": "9.0",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Debian 9.0 64 位"
+    },
+    {
+      "imageID": "18a97fdd-c611-45b8-a925-d05d4ef87a3a",
+      "imageName": "Kylin-Server_V10_SP1_Build20_20210518-aarch64",
+      "aliases": [
+        "银河麒麟高级服务器操作系统 V10 SP1 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "KylinOS",
+      "osVersion": "V10 SP1",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "银河麒麟高级服务器操作系统 V10 SP1 64 位 ARM 版"
+    },
+    {
+      "imageID": "b2fea82d-8b30-404d-b557-02bb64b7f904",
+      "imageName": "Kylin-Server_V10_SP1_Build04_20200711-x86_64",
+      "aliases": [
+        "银河麒麟高级服务器操作系统 V10 SP1 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "KylinOS",
+      "osVersion": "V10 SP1",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "银河麒麟高级服务器操作系统 V10 SP1 64 位"
+    },
+    {
+      "imageID": "84735829-cc25-490d-9884-585e320e0e39",
+      "imageName": "Kylin-Server_V10_SP2_Build09_20210524-aarch64",
+      "aliases": [
+        "银河麒麟高级服务器操作系统 V10 SP2 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "KylinOS",
+      "osVersion": "V10 SP2",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "银河麒麟高级服务器操作系统 V10 SP2 64 位 ARM 版"
+    },
+    {
+      "imageID": "6e3a6224-6d64-44f3-9d9b-2dcd50b84d89",
+      "imageName": "Kylin-Server_V10_SP2_Build09_20210524-x86_64",
+      "aliases": [
+        "银河麒麟高级服务器操作系统 V10 SP2 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "KylinOS",
+      "osVersion": "V10 SP2",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "银河麒麟高级服务器操作系统 V10 SP2 64 位"
+    },
+    {
+      "imageID": "6ea7c605-1d68-4ac8-963d-f926ee697d9a",
+      "imageName": "Kylin-Server_V10_SP3_2403-aarch64",
+      "aliases": [
+        "银河麒麟高级服务器操作系统 V10 SP3 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "KylinOS",
+      "osVersion": "V10 SP3",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "银河麒麟高级服务器操作系统 V10 SP3 64 位 ARM 版"
+    },
+    {
+      "imageID": "8e421b3d-1776-45b2-8f02-8599232bd788",
+      "imageName": "Kylin-Server_V10_SP3_2403-x86_64",
+      "aliases": [
+        "银河麒麟高级服务器操作系统 V10 SP3 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "KylinOS",
+      "osVersion": "V10 SP3",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "银河麒麟高级服务器操作系统 V10 SP3 64 位"
+    },
+    {
+      "imageID": "4c139be2-394d-43c1-ad46-860caae1bbda",
+      "imageName": "Kylin-Server_V11-aarch64",
+      "aliases": [
+        "银河麒麟高级服务器操作系统 V11 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "KylinOS",
+      "osVersion": "V11",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "银河麒麟高级服务器操作系统 V11 64 位 ARM 版"
+    },
+    {
+      "imageID": "a9acb096-6042-41e4-9897-a58948ccfff9",
+      "imageName": "Kylin-Server_V11-x86_64",
+      "aliases": [
+        "Kylin V11",
+        "Kylin Server V11",
+        "KylinOS V11",
+        "银河麒麟 V11",
+        "银河麒麟高级服务器操作系统 V11 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "KylinOS",
+      "osVersion": "V11",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "银河麒麟高级服务器操作系统 V11 64 位"
+    },
+    {
+      "imageID": "f66b68f0-0546-45a5-8859-d08791bd612e",
+      "imageName": "OpenCloudOS-7.9-x86_64",
+      "aliases": [
+        "OpenCloudOS 7.9 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "OpenCloudOS",
+      "osVersion": "7.9",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "OpenCloudOS 7.9 64 位"
+    },
+    {
+      "imageID": "feb77361-2186-4c8b-bc1c-818bffb0a67a",
+      "imageName": "OpenCloudOS-8.10-x86_64",
+      "aliases": [
+        "OpenCloudOS 8.10 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "OpenCloudOS",
+      "osVersion": "8.10",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "OpenCloudOS 8.10 64 位"
+    },
+    {
+      "imageID": "4b163873-c885-43c3-8ff6-a5a25c224fcc",
+      "imageName": "OpenCloudOS-9.4-x86_64",
+      "aliases": [
+        "OpenCloudOS 9.4 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "OpenCloudOS",
+      "osVersion": "9.4",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "OpenCloudOS 9.4 64 位"
+    },
+    {
+      "imageID": "11ea90eb-3acb-4a49-a44a-264adc686234",
+      "imageName": "openEuler-20.03_SP4-aarch64",
+      "aliases": [
+        "openEuler 20.03 SP4 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "openEuler",
+      "osVersion": "20.03 SP4",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "openEuler 20.03 SP4 64 位 ARM 版"
+    },
+    {
+      "imageID": "63378f89-52cd-47ba-8a72-94bb15ee4cf7",
+      "imageName": "openEuler-20.03_SP4-x86_64",
+      "aliases": [
+        "openEuler 20.03 SP4 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "openEuler",
+      "osVersion": "20.03 SP4",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "openEuler 20.03 SP4 64 位"
+    },
+    {
+      "imageID": "69351c7d-c3c2-4299-8766-86b1670f62a2",
+      "imageName": "openEuler-22.03_SP3-x86_64",
+      "aliases": [
+        "openEuler 22.03 SP3 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "openEuler",
+      "osVersion": "22.03",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "openEuler 22.03 SP3 64 位"
+    },
+    {
+      "imageID": "8fdaa7f9-c5f7-4186-b229-a747a0161427",
+      "imageName": "openEuler-22.03_SP2-aarch64",
+      "aliases": [
+        "openEuler 22.03 SP2 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "openEuler",
+      "osVersion": "22.03 SP2",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "openEuler 22.03 SP2 64 位 ARM 版"
+    },
+    {
+      "imageID": "9c0445bb-a334-4a7f-99f7-41a34cd598bc",
+      "imageName": "openEuler-22.03_SP2-x86_64",
+      "aliases": [
+        "openEuler 22.03 SP2 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "openEuler",
+      "osVersion": "22.03 SP2",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "openEuler 22.03 SP2 64 位"
+    },
+    {
+      "imageID": "b6f94eaa-14d5-4cb9-90b8-637a74c9f185",
+      "imageName": "openEuler-22.03_SP3-aarch64",
+      "aliases": [
+        "openEuler 22.03 SP3 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "openEuler",
+      "osVersion": "22.03 SP3",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "openEuler 22.03 SP3 64 位 ARM 版"
+    },
+    {
+      "imageID": "0cf1265a-115a-4016-a669-d1a7e06a2d03",
+      "imageName": "openEuler-22.03_SP4-aarch64",
+      "aliases": [
+        "openEuler 22.03 SP4 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "openEuler",
+      "osVersion": "22.03 SP4",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "openEuler 22.03 SP4 64 位 ARM 版"
+    },
+    {
+      "imageID": "64e4f836-a983-4525-9300-2cbf53cc2c0a",
+      "imageName": "openEuler-22.03_SP4-x86_64",
+      "aliases": [
+        "openEuler 22.03 SP4 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "openEuler",
+      "osVersion": "22.03 SP4",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "openEuler 22.03 SP4 64 位"
+    },
+    {
+      "imageID": "152df544-ed36-42a0-bae0-63641541e93b",
+      "imageName": "openEuler-24.03_SP1-aarch64",
+      "aliases": [
+        "openEuler 24.03 SP1 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "openEuler",
+      "osVersion": "24.03 SP1",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "openEuler 24.03 SP1 64 位 ARM 版"
+    },
+    {
+      "imageID": "347e04ed-bced-4102-ab70-66ef8c867b47",
+      "imageName": "openEuler-24.03_SP1-x86_64",
+      "aliases": [
+        "openEuler 24.03 SP1 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "openEuler",
+      "osVersion": "24.03 SP1",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "openEuler 24.03 SP1 64 位"
+    },
+    {
+      "imageID": "b5e56666-0393-4da1-9d43-93557649f7cf",
+      "imageName": "openEuler-24.03_SP3-x86_64",
+      "aliases": [
+        "openEuler 24.03 SP3 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "openEuler",
+      "osVersion": "24.03 SP3",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "openEuler 24.03 SP3 64 位"
+    },
+    {
+      "imageID": "ac3b355a-768f-4deb-a314-24b563011e3f",
+      "imageName": "openEuler-24.03_SP4-x86_64",
+      "aliases": [
+        "openEuler 24.03 SP4 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "openEuler",
+      "osVersion": "24.03 SP4",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "openEuler 24.03 SP4 64 位"
+    },
+    {
+      "imageID": "54b7e822-461e-441c-a0aa-714756f51d0c",
+      "imageName": "openSUSE-Leap_15.6-x86_64",
+      "aliases": [
+        "openSUSE Leap 15.6 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "openSUSE",
+      "osVersion": "15.6",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "openSUSE Leap 15.6 64 位"
+    },
+    {
+      "imageID": "97cea2b7-6be2-46ca-a439-893596ef2ee3",
+      "imageName": "openSUSE-Leap_16.0-x86_64",
+      "aliases": [
+        "openSUSE Leap 16.0 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "openSUSE",
+      "osVersion": "16.0",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "openSUSE Leap 16.0 64 位"
+    },
+    {
+      "imageID": "668979eb-126b-401f-882c-52358d882d74",
+      "imageName": "Rocky-Linux_8.10-x86_64",
+      "aliases": [
+        "Rocky Linux 8.10 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Rocky Linux",
+      "osVersion": "8.10",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Rocky Linux 8.10 64 位"
+    },
+    {
+      "imageID": "b1a966d3-b7fa-455a-9451-cef3ce47f92a",
+      "imageName": "Rocky-Linux_9.0-aarch64",
+      "aliases": [
+        "Rocky Linux 9.0 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "Rocky Linux",
+      "osVersion": "9.0",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "Rocky Linux 9.0 64 位 ARM 版"
+    },
+    {
+      "imageID": "a89987a5-875c-483a-8e1b-d8db7d9d703f",
+      "imageName": "Rocky-Linux_9.0-x86_64",
+      "aliases": [
+        "Rocky Linux 9.0 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Rocky Linux",
+      "osVersion": "9.0",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Rocky Linux 9.0 64 位"
+    },
+    {
+      "imageID": "05fe69b6-29c4-4c45-b8e1-d24f7a04ebb6",
+      "imageName": "Rocky-Linux_9.4-x86_64",
+      "aliases": [
+        "Rocky Linux 9.4 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Rocky Linux",
+      "osVersion": "9.4",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Rocky Linux 9.4 64 位"
+    },
+    {
+      "imageID": "423ac834-fdb8-4c5f-8869-c0d5bbc6828e",
+      "imageName": "Rocky-Linux_9.5-x86_64",
+      "aliases": [
+        "Rocky Linux 9.5 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Rocky Linux",
+      "osVersion": "9.5",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Rocky Linux 9.5 64 位"
+    },
+    {
+      "imageID": "b29b9d24-7a79-48f5-9f5a-5958fac73c2c",
+      "imageName": "Rocky-Linux_9.6-aarch64",
+      "aliases": [
+        "Rocky Linux 9.6 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "Rocky Linux",
+      "osVersion": "9.6",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "Rocky Linux 9.6 64 位 ARM 版"
+    },
+    {
+      "imageID": "6548262c-f406-4faa-a962-8e94ef19175c",
+      "imageName": "Rocky-Linux_9.6-x86_64",
+      "aliases": [
+        "Rocky Linux 9.6 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Rocky Linux",
+      "osVersion": "9.6",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Rocky Linux 9.6 64 位"
+    },
+    {
+      "imageID": "09f47646-23db-469d-b570-25f748c513bf",
+      "imageName": "Rocky-Linux_9.7-x86_64",
+      "aliases": [
+        "Rocky Linux 9.7 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Rocky Linux",
+      "osVersion": "9.7",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Rocky Linux 9.7 64 位"
+    },
+    {
+      "imageID": "bcf07089-e2a3-4618-bcc5-72007b92643c",
+      "imageName": "Ubuntu-Server_16.04-x86_64",
+      "aliases": [
+        "Ubuntu Server 16.04 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Ubuntu",
+      "osVersion": "16.04",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Ubuntu Server 16.04 64 位"
+    },
+    {
+      "imageID": "7c78e08d-b938-4002-a9b2-e703b5021e92",
+      "imageName": "Ubuntu-Server_18.04-x86_64",
+      "aliases": [
+        "Ubuntu Server 18.04 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Ubuntu",
+      "osVersion": "18.04",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Ubuntu Server 18.04 64 位"
+    },
+    {
+      "imageID": "cf46bd39-d5cd-4dd7-b259-a47e1e15512a",
+      "imageName": "Ubuntu-Server_20.04-x86_64",
+      "aliases": [
+        "Ubuntu Server 20.04 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Ubuntu",
+      "osVersion": "20.04",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Ubuntu Server 20.04 64 位"
+    },
+    {
+      "imageID": "b3dec590-a0a8-46e0-975f-b97e9503f69d",
+      "imageName": "Ubuntu-Server_22.04-x86_64",
+      "aliases": [
+        "Ubuntu Server 22.04 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Ubuntu",
+      "osVersion": "22.04",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Ubuntu Server 22.04 64 位"
+    },
+    {
+      "imageID": "a30fb904-fd9a-4db5-9ee2-ab21f36f39fc",
+      "imageName": "Ubuntu-Server_24.04-x86_64",
+      "aliases": [
+        "Ubuntu Server 24.04 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Ubuntu",
+      "osVersion": "24.04",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Ubuntu Server 24.04 64 位"
+    },
+    {
+      "imageID": "53738d59-0ab6-4cab-988c-175ddb36c7ac",
+      "imageName": "Ubuntu-Server_26.04-x86_64",
+      "aliases": [
+        "Ubuntu Server 26.04 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Ubuntu",
+      "osVersion": "26.04",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "Ubuntu Server 26.04 64 位"
+    },
+    {
+      "imageID": "26a43bd6-812e-4e22-987a-d50b1245f796",
+      "imageName": "UOS-Server_V20_1050u1e-aarch64",
+      "aliases": [
+        "统信服务器操作系统 V20 1050u1e 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "UnionTechOS",
+      "osVersion": "V20 1050u1e",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "统信服务器操作系统 V20 1050u1e 64 位 ARM 版"
+    },
+    {
+      "imageID": "5b80484e-d711-4fc9-bbcc-861ed35b8a0a",
+      "imageName": "UOS-Server_V20_1050u1e-x86_64",
+      "aliases": [
+        "统信服务器操作系统 V20 1050u1e 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "UnionTechOS",
+      "osVersion": "V20 1050u1e",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "统信服务器操作系统 V20 1050u1e 64 位"
+    },
+    {
+      "imageID": "67c24a44-03b9-40df-8daf-204894393339",
+      "imageName": "UOS-Server_V20_1060a-aarch64",
+      "aliases": [
+        "统信服务器操作系统 V20 1060a 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "UnionTechOS",
+      "osVersion": "V20 1060a",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "统信服务器操作系统 V20 1060a 64 位 ARM 版"
+    },
+    {
+      "imageID": "c2a2b76b-e0e4-460b-911c-c0c586aa05b7",
+      "imageName": "UOS-Server_V20_1060a-x86_64",
+      "aliases": [
+        "统信服务器操作系统 V20 1060a 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "UnionTechOS",
+      "osVersion": "V20 1060a",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "统信服务器操作系统 V20 1060a 64 位"
+    },
+    {
+      "imageID": "c85604ee-dc93-4325-9225-c869f3a999c9",
+      "imageName": "UOS-Server_V20_1070a-aarch64",
+      "aliases": [
+        "统信服务器操作系统 V20 1070a 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "UnionTechOS",
+      "osVersion": "V20 1070a",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "统信服务器操作系统 V20 1070a 64 位 ARM 版"
+    },
+    {
+      "imageID": "c6d84d43-0271-4315-8133-b06712f22256",
+      "imageName": "UOS-Server_V20_1070a-x86_64",
+      "aliases": [
+        "统信服务器操作系统 V20 1070a 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "UnionTechOS",
+      "osVersion": "V20 1070a",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "统信服务器操作系统 V20 1070a 64 位"
+    },
+    {
+      "imageID": "b05c1a81-53c7-4b9e-b9e3-afb259ceae8f",
+      "imageName": "UOS-Server_V20_1070e-aarch64",
+      "aliases": [
+        "统信服务器操作系统 V20 1070e 64 位 ARM 版"
+      ],
+      "imageType": 1,
+      "osFamily": "UnionTechOS",
+      "osVersion": "V20 1070e",
+      "architecture": "aarch64",
+      "defaultUser": "root",
+      "imageDisplayName": "统信服务器操作系统 V20 1070e 64 位 ARM 版"
+    },
+    {
+      "imageID": "3833912f-b939-4b67-aed2-0180a2437f6a",
+      "imageName": "UOS-Server_V20_1070e-x86_64",
+      "aliases": [
+        "统信服务器操作系统 V20 1070e 64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "UnionTechOS",
+      "osVersion": "V20 1070e",
+      "architecture": "x86_64",
+      "defaultUser": "root",
+      "imageDisplayName": "统信服务器操作系统 V20 1070e 64 位"
+    },
+    {
+      "imageID": "607c1aca-c0bf-4467-8a49-c1eec065118a",
+      "imageName": "Windows-Server_2008_R2_Enterprise_zhCN-x86_64",
+      "aliases": [
+        "Windows Server 2008 R2 企业版（简体中文）64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Windows Server",
+      "osVersion": "2008 R2 Enterprise",
+      "architecture": "x86_64",
+      "defaultUser": "Administrator",
+      "imageDisplayName": "Windows Server 2008 R2 企业版（简体中文）64 位"
+    },
+    {
+      "imageID": "df394a18-c9c9-43f4-8e43-938d9b1cd70f",
+      "imageName": "Windows-Server_2008_R2_Standard_zhCN-x86_64",
+      "aliases": [
+        "Windows Server 2008 R2 标准版（简体中文）64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Windows Server",
+      "osVersion": "2008 R2 Standard",
+      "architecture": "x86_64",
+      "defaultUser": "Administrator",
+      "imageDisplayName": "Windows Server 2008 R2 标准版（简体中文）64 位"
+    },
+    {
+      "imageID": "8b1260bc-3c4c-4c5a-ab5e-7055ac669e01",
+      "imageName": "Windows-Server_2012_R2_Datacenter_zhCN-x86_64",
+      "aliases": [
+        "Windows Server 2012 R2 数据中心版（简体中文）64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Windows Server",
+      "osVersion": "2012 R2 Datacenter",
+      "architecture": "x86_64",
+      "defaultUser": "Administrator",
+      "imageDisplayName": "Windows Server 2012 R2 数据中心版（简体中文）64 位"
+    },
+    {
+      "imageID": "0e8eb26f-a122-4094-a678-90d208a79b2e",
+      "imageName": "Windows-Server_2012_R2_Datacenter_zhCN-x86_64-vGPU_GRID_13.2",
+      "aliases": [
+        "Windows Server 2012 R2 数据中心版（简体中文）64 位 vGPU GRID 13.2 专用"
+      ],
+      "imageType": 1,
+      "osFamily": "Windows Server",
+      "osVersion": "2012 R2 Datacenter",
+      "architecture": "x86_64",
+      "defaultUser": "Administrator",
+      "imageDisplayName": "Windows Server 2012 R2 数据中心版（简体中文）64 位 vGPU GRID 13.2 专用"
+    },
+    {
+      "imageID": "6886617d-97ae-460e-87a1-ae663892cd69",
+      "imageName": "Windows-Server_2012_R2_Standard_zhCN-x86_64",
+      "aliases": [
+        "Windows Server 2012 R2 标准版（简体中文）64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Windows Server",
+      "osVersion": "2012 R2 Standard",
+      "architecture": "x86_64",
+      "defaultUser": "Administrator",
+      "imageDisplayName": "Windows Server 2012 R2 标准版（简体中文）64 位"
+    },
+    {
+      "imageID": "caadb1ea-5ac2-4b61-82d9-00a3d78c521b",
+      "imageName": "Windows-Server_2016_Datacenter_zhCN-x86_64",
+      "aliases": [
+        "Windows Server 2016 数据中心版（简体中文）64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Windows Server",
+      "osVersion": "2016 Datacenter",
+      "architecture": "x86_64",
+      "defaultUser": "Administrator",
+      "imageDisplayName": "Windows Server 2016 数据中心版（简体中文）64 位"
+    },
+    {
+      "imageID": "71440d6a-23a2-4456-825f-1032c3bfcff2",
+      "imageName": "Windows-Server_2016_Datacenter_zhCN-x86_64-vGPU_GRID_13.2",
+      "aliases": [
+        "Windows Server 2016 数据中心版（简体中文）64 位 vGPU GRID 13.2 专用"
+      ],
+      "imageType": 1,
+      "osFamily": "Windows Server",
+      "osVersion": "2016 Datacenter",
+      "architecture": "x86_64",
+      "defaultUser": "Administrator",
+      "imageDisplayName": "Windows Server 2016 数据中心版（简体中文）64 位 vGPU GRID 13.2 专用"
+    },
+    {
+      "imageID": "2047254a-57c5-4f2b-9edf-0f99aff0b506",
+      "imageName": "Windows-Server_2016_Datacenter_zhCN-x86_64-vGPU_GRID_9.1",
+      "aliases": [
+        "Windows Server 2016 数据中心版（简体中文）64 位 vGPU GRID 9.1 专用"
+      ],
+      "imageType": 1,
+      "osFamily": "Windows Server",
+      "osVersion": "2016 Datacenter",
+      "architecture": "x86_64",
+      "defaultUser": "Administrator",
+      "imageDisplayName": "Windows Server 2016 数据中心版（简体中文）64 位 vGPU GRID 9.1 专用"
+    },
+    {
+      "imageID": "8eae1fea-5fb1-43f3-b8cc-73f2bcef960e",
+      "imageName": "Windows-Server_2016_Standard_enUS-x86_64",
+      "aliases": [
+        "Windows Server 2016 标准版（英文）64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Windows Server",
+      "osVersion": "2016 Standard",
+      "architecture": "x86_64",
+      "defaultUser": "Administrator",
+      "imageDisplayName": "Windows Server 2016 标准版（英文）64 位"
+    },
+    {
+      "imageID": "97a35c36-1594-440a-9c46-8902c958a496",
+      "imageName": "Windows-Server_2016_Standard_zhCN-x86_64",
+      "aliases": [
+        "Windows Server 2016 标准版（简体中文）64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Windows Server",
+      "osVersion": "2016 Standard",
+      "architecture": "x86_64",
+      "defaultUser": "Administrator",
+      "imageDisplayName": "Windows Server 2016 标准版（简体中文）64 位"
+    },
+    {
+      "imageID": "e208f001-5970-45c5-93fd-2998557f5385",
+      "imageName": "Windows-Server_2019_Datacenter_zhCN-x86_64",
+      "aliases": [
+        "Windows Server 2019 数据中心版（简体中文）64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Windows Server",
+      "osVersion": "2019 Datacenter",
+      "architecture": "x86_64",
+      "defaultUser": "Administrator",
+      "imageDisplayName": "Windows Server 2019 数据中心版（简体中文）64 位"
+    },
+    {
+      "imageID": "3ad10533-b24a-4e26-a105-bd4caa32877e",
+      "imageName": "Windows-Server_2019_Datacenter_zhCN-x86_64-vGPU_GRID_13.2",
+      "aliases": [
+        "Windows Server 2019 数据中心版（简体中文）64 位 vGPU GRID 13.2 专用"
+      ],
+      "imageType": 1,
+      "osFamily": "Windows Server",
+      "osVersion": "2019 Datacenter",
+      "architecture": "x86_64",
+      "defaultUser": "Administrator",
+      "imageDisplayName": "Windows Server 2019 数据中心版（简体中文）64 位 vGPU GRID 13.2 专用"
+    },
+    {
+      "imageID": "12614b91-267d-444e-a353-c6f11c58ec50",
+      "imageName": "Windows-Server_2019_Standard_zhCN-x86_64",
+      "aliases": [
+        "Windows Server 2019 标准版（简体中文）64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Windows Server",
+      "osVersion": "2019 Standard",
+      "architecture": "x86_64",
+      "defaultUser": "Administrator",
+      "imageDisplayName": "Windows Server 2019 标准版（简体中文）64 位"
+    },
+    {
+      "imageID": "1ae082a8-28c5-489e-96de-6cef76761b64",
+      "imageName": "Windows-Server_2022_Datacenter_enUS-x86_64",
+      "aliases": [
+        "Windows Server 2022 数据中心版（英文）64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Windows Server",
+      "osVersion": "2022 Datacenter",
+      "architecture": "x86_64",
+      "defaultUser": "Administrator",
+      "imageDisplayName": "Windows Server 2022 数据中心版（英文）64 位"
+    },
+    {
+      "imageID": "3cd7d82a-9e55-40b7-87f1-bd02c3c7e24f",
+      "imageName": "Windows-Server_2022_Datacenter_zhCN-x86_64",
+      "aliases": [
+        "Windows Server 2022 数据中心版（简体中文）64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Windows Server",
+      "osVersion": "2022 Datacenter",
+      "architecture": "x86_64",
+      "defaultUser": "Administrator",
+      "imageDisplayName": "Windows Server 2022 数据中心版（简体中文）64 位"
+    },
+    {
+      "imageID": "a90d8529-e896-434a-986f-22e836a84838",
+      "imageName": "Windows-Server_2022_Standard_zhCN-x86_64",
+      "aliases": [
+        "Windows Server 2022 标准版（简体中文）64 位"
+      ],
+      "imageType": 1,
+      "osFamily": "Windows Server",
+      "osVersion": "2022 Standard",
+      "architecture": "x86_64",
+      "defaultUser": "Administrator",
+      "imageDisplayName": "Windows Server 2022 标准版（简体中文）64 位"
+    }
+  ]
+}

@@ -1,0 +1,214 @@
+# Cluster extensions values 模板
+# 用途：作为 AI 生成本次运行 values-<runId>.yaml 的复制源。
+# 示例：同目录下 *-values.example.yaml 只用于展示一组具体填写方式。
+# 真实执行时不要直接覆盖本模板；复制后替换 IP、集群名、路径和 runId。
+
+schemaVersion: 1
+
+# 真实执行时复制为 cluster-extensions/values/values-extensions-<runId>.yaml。
+# run.name 与 output.* 路径建议带同一个 runId，避免 manifest/state 互相覆盖。
+
+run:
+  name: extensions-<runId>
+  timeoutSeconds: 300
+  waitTimeoutSeconds: 1800
+  pollIntervalSeconds: 15
+  pushConcurrency: 1 # 固定串行推送扩展包；如使用目录包，可由 violet 一次处理目录内容
+  applyConcurrency: 1 # 固定串行 apply 扩展资源；全部 apply 完后再统一 wait/verify
+
+global:
+  clusterName: global
+  # 默认 kubectl；已完成 ac login 后可改为 ac，所有 targetClusters 可复用 Global 节点 ac session。
+  backend: kubectl
+  applyMode: ssh
+  kubectl: kubectl
+  kubeconfig: /root/.kube/config
+  ac:
+    binary: /usr/bin/ac
+    session: apitest
+    cluster: global
+    syncBeforeUseCluster: true
+  host:
+    ip: 10.0.0.10
+    username: root
+    port: 22
+    keyFile: ~/.ssh/id_rsa
+
+platform:
+  url: https://console.example.com
+  tokenEnv: ACP_PLATFORM_TOKEN
+  usernameEnv: ACP_PLATFORM_USERNAME
+  passwordEnv: ACP_PLATFORM_PASSWORD
+  insecureSkipTlsVerify: false
+
+registry:
+  address: 10.0.0.10:11443
+  usernameEnv: ACP_REGISTRY_USERNAME
+  passwordEnv: ACP_REGISTRY_PASSWORD
+  noAuth: false
+  plain: false
+
+violet:
+  runMode: global-ssh
+  binary: /usr/bin/violet
+  workingDirectory: /root/acp-extensions
+  install:
+    enabled: true
+    url: https://packages.invalid/example-bucket/violet/latest/violet_linux_amd64?download=1
+    path: /usr/bin/violet
+    force: false
+  extraArgs: []
+  ac:
+    enabled: true
+    url: https://catalog.invalid
+    accessTokenEnv: ""
+    account: ""
+    accountEnv: AC_ACCOUNT
+    usernameEnv: AC_USERNAME
+    passwordEnv: AC_PASSWORD
+    arch: amd64
+    platformVersion: v4.4.2
+    packageCommand: packages
+    downloadCommand: download-app
+    runPackagesBeforeDownload: true
+    downloadDirectory: /root/acp-extensions
+    extraLoginArgs: []
+    extraPackagesArgs: []
+    extraDownloadArgs: []
+
+targetClusters:
+  - name: global
+    type: global
+    backend: kubectl
+    applyMode: ssh
+    kubectl: kubectl
+    kubeconfig: /root/.kube/config
+    ac:
+      cluster: global
+      syncBeforeUseCluster: true
+    host:
+      ip: 10.0.0.10
+      username: root
+      port: 22
+      keyFile: ~/.ssh/id_rsa
+  - name: workload-1
+    type: workload
+    backend: kubectl
+    applyMode: ssh
+    kubectl: kubectl
+    kubeconfig: /root/.kube/workload-1.config
+    ac:
+      cluster: workload-1
+      syncBeforeUseCluster: true
+    host:
+      ip: 10.0.0.10
+      username: root
+      port: 22
+      keyFile: ~/.ssh/id_rsa
+
+# NFS CSI 插件只安装 driver；要跑存储用例还必须有可达的 NFS server/export 和 StorageClass。
+# 如果 NFS server 安装在业务集群某台机器上，先在节点初始化或人工步骤中安装 nfs-server 并 export 该目录；本工具不自动改机器。
+storage:
+  nfs:
+    enabled: true
+    targetCluster: workload-1
+    server:
+      mode: existing
+      address: 10.0.0.20
+      path: /nfs_data/int
+    storageClass:
+      create: true
+      name: nfs-csi
+      provisioner: nfs.csi.k8s.io
+      protocolVersion: "4.1"
+      reclaimPolicy: Delete
+      volumeBindingMode: Immediate
+      allowVolumeExpansion: true
+      mountOptions:
+        - nfsvers=4.1
+    preflight:
+      # required 只表示配置必须完整；默认不因存储前置检查失败阻塞插件 Ready。
+      required: true
+      # 如果希望 NFS driver/StorageClass 检查失败时阻塞 wait/verify，再显式改为 true。
+      blockReady: false
+      verifyDriver: true
+      verifyStorageClass: true
+
+extensions:
+  plugins:
+    - name: example-plugin
+      # version/appVersion/packagePath 由 violet ac packages/download-app 解析；只有明确覆盖时才填写。
+      version: ""
+      packagePath: ""
+      package:
+        appID: example-plugin
+        appVersion: ""
+        # 如果按场景下载，可只填 scenario，工具会执行 violet ac download-app --scenario=...
+        scenario: ""
+      targetCluster: workload-1
+      moduleInfoName: workload-1-example-plugin-install
+      config: {}
+      push:
+        enabled: true
+      wait:
+        enabled: true
+
+    - name: nfs
+      version: ""
+      packagePath: ""
+      package:
+        appID: nfs
+        appVersion: ""
+      targetCluster: workload-1
+      moduleInfoName: workload-1-nfs
+      annotations:
+        cpaas.io/display-name: '{"en": "Alauda Container Platform NFS CSI", "zh": "Alauda Container Platform NFS CSI"}'
+        cpaas.io/module-name: nfs
+      labels:
+        cpaas.io/module-catalog: storage
+        cpaas.io/product: ACP
+      config: {}
+      valuesOverride: {}
+      push:
+        enabled: true
+      wait:
+        enabled: true
+
+  operators:
+    # 4.4 日志存储使用 templates/operators/log-storage-operator.yaml
+    - name: example-operator
+      packageName: example-operator
+      packagePath: ""
+      package:
+        appID: example-operator
+        appVersion: ""
+        scenario: ""
+      targetCluster: workload-1
+      namespace: example-operator
+      subscriptionName: example-operator-subs
+      channel: stable
+      installPlanApproval: Manual
+      approveInstallPlan: true
+      startingCSV: ""
+      source: platform
+      sourceNamespace: cpaas-system
+      targetNamespaces: ""
+      createNamespace: true
+      push:
+        enabled: true
+      wait:
+        enabled: true
+      verifyPods:
+        enabled: false
+        namespaces:
+          - example-operator
+        labelSelector: ""
+        required: false
+
+verify:
+  requireReady: true
+
+output:
+  manifestFile: cluster-extensions/output/<runId>-manifest.yaml
+  redactedManifestFile: cluster-extensions/output/<runId>-manifest.redacted.yaml
+  stateFile: cluster-extensions/state/<runId>-state.json

@@ -1,0 +1,236 @@
+schemaVersion: 1
+profile:
+  series: "4.5"
+  versionPolicy: major-minor-series
+  acpVersion: <acpVersion>
+  platformVersion: v<acpVersion>
+  description: ACP 4.5 系列兼容 profile；暂复用 4.4 系列配置（扩展按能力计划选择），完整版本由部署输入注入，实际使用测试后再按差异调整。
+  basedOnSeries: "4.4"
+  validationStatus: pending-real-world-test
+
+installer:
+  downloadMode: ctyun-repository
+  archiveNameTemplate: installer-core-v<acpVersion>-x86.tar
+  packagePathTemplate: /root/installer-core-v<acpVersion>-x86.tar
+  extractDir: /root
+  setupDir: /root/installer
+  setupScript: setup.sh
+  initScriptRelativePath: installer/res/init.sh
+  violetAc:
+    arch: x86
+    platformVersion: v<acpVersion>
+    downloadCommand: download-pkg
+    downloadDirectory: /root
+    runPackagesBeforeDownload: false
+  # kind installer 默认不安装内置 Elasticsearch。
+  globalConfig:
+    elasticSearch:
+      runOnMaster: false
+      isUseDefault: false
+
+acCli:
+  enabled: false
+  install:
+    enabled: true
+    # 4.4 系列可能部署到自带 GNU acct /usr/bin/ac 的系统，必须覆盖为 ACP CLI。
+    force: true
+    url: https://downloads.invalid/attachments/knowledge/acp_cli/ac-linux-amd64
+    path: /usr/bin/ac
+  login:
+    enabled: true
+    session: apitest
+    username: admin
+    # 登录继承本次 global.admin.password，避免旧默认值覆盖实际凭据。
+  token:
+    enabled: true
+    kubeconfig: /root/.kube/config
+    description: acp-deploy
+    expirationYears: 10
+    outputEnvName: ACP_PLATFORM_TOKEN
+    outputFile: global-orchestrator/state/<runId>-platform-token.env
+
+kubernetes:
+  global:
+    kubernetes: latest
+    cri: latest
+    kubernetesRepository: acp/kube-node
+    criRepository: acp/cri-containerd
+  workload:
+    # 与 Global 使用相同的动态版本和仓库策略，禁止在 profile 中写死版本。
+    kubernetes: latest
+    cri: latest
+    kubernetesRepository: acp/kube-node
+    criRepository: acp/cri-containerd
+
+extensions:
+  violet:
+    platformVersion: v<acpVersion>
+    arch: amd64
+    packageCommand: packages
+    downloadCommand: download-app
+    runPackagesBeforeDownload: true
+  plugins:
+    console:
+      package:
+        appID: console
+    console-central:
+      package:
+        appID: console-central
+    container-platform:
+      package:
+        appID: container-platform
+    console-marketplace:
+      package:
+        appID: console-marketplace
+    i18n-zh:
+      package:
+        appID: i18n-zh
+    gatewayapi-plugin:
+      package:
+        appID: gatewayapi-plugin
+    web-cli:
+      package:
+        appID: web-cli
+    victoriametrics:
+      package:
+        appID: victoriametrics
+      defaultConfig:
+        storage:
+          type: LocalVolume
+          capacity: 30
+          path: /cpaas/monitoring
+        replicas: 1
+        agentOnly: false
+        agentReplicas: 1
+        size: Small
+      modes:
+        full:
+          agentOnly: false
+          crossClusterDependency:
+            victoriametrics: ""
+        vmagent-only:
+          agentOnly: true
+          crossClusterDependency:
+            victoriametrics: global
+    log-api:
+      package:
+        appID: log-api
+    logclickhouse:
+      package:
+        appID: log-clickhouse
+      defaultConfig:
+        clickhouse:
+          mode: single-for-lab
+          storageType: LocalVolume
+          storageSizeGiB: 30
+          storagePath: /cpaas/data/clickhouse
+    logagent:
+      package:
+        appID: log-agent
+      defaultConfig:
+        storage:
+          type: ClickHouse
+    nfs:
+      package:
+        appID: nfs
+  operators:
+    clickhouse-operator:
+      package:
+        appID: clickhouse-operator
+      installMode: upload-prerequisite
+      apply:
+        enabled: false
+      subscriptionManagedBy: logclickhouse
+
+apiAutomation:
+  run:
+    timeoutSeconds: 1800
+    waitTimeoutSeconds: 0
+    pollIntervalSeconds: 60
+  platform:
+    usernameEnv: ACP_PLATFORM_USERNAME
+    passwordEnv: ACP_PLATFORM_PASSWORD
+    tokenEnv: ACP_PLATFORM_TOKEN
+    tokenFile: global-orchestrator/state/<runId>-platform-token.env
+    tokenFileEnvName: ACP_PLATFORM_TOKEN
+    tokenGenerate:
+      enabled: false
+      idTokenEnv: ACP_PLATFORM_ID_TOKEN
+      authorizationEnv: ""
+      description: osadapt440
+      expirationSeconds: 604800
+    insecureSkipTlsVerify: true
+  test:
+    regionNameFromScenario: workload.defaultClusterName
+    caseType: "not os_independent"
+    scope:
+      - infrastructure
+      - container-platform
+    testcases: new_case/containerplatform,new_case/ait
+    pyKeyExpression: ""
+    pyIgnore: new_case/devops/new_toolchain_intergration
+    pyIgnoreGlob: ""
+    resourcePrefixTemplate: osadapt440
+    workerNum: 2
+    clearProject: false
+    extraEnvFromEnv:
+      USERNAME: ACP_PLATFORM_USERNAME
+      PASSWORD: ACP_PLATFORM_PASSWORD
+  registry:
+    source:
+      registry: mirror.invalid
+      useCredentialsIfPresent: false
+    destination:
+      namespace: automation
+      noAuth: false
+      fromGlobalSecret:
+        enabled: true
+      tlsVerify: false
+  images:
+    architecture:
+      os: linux
+      arch: amd64
+    sync:
+      enabled: true
+      remote:
+        enabled: true
+    items:
+      - name: ares
+        source: mirror.invalid/automation/ares:release-4.2
+        envName: ""
+        required: true
+      - name: qaimages-helloworld
+        source: mirror.invalid/automation/qaimages:helloworld
+        envName: IMAGE
+        required: false
+  runner:
+    docker: nerdctl
+    dockerGlobalArgs:
+      - --insecure-registry
+    remote:
+      enabled: true
+      username: root
+      port: 22
+      sshKeyFile: ~/.ssh/id_rsa
+    network: host
+    reportRoot: /ares-report
+    removeExistingContainer: false
+    registryLogin:
+      enabled: true
+    reportServer:
+      enabled: false
+      port: 8000
+      bindAddress: 127.0.0.1
+  verify:
+    requireSuccessExitCode: true
+    acceptNonZeroExitCodeWithCompleteReport: true
+    requireReport: true
+    requireAllurePassed: true
+    treatAllureFailuresAsReportResult: true
+  retry:
+    enabled: true
+    maxRounds: 3
+    usePyKeyExpression: true
+  notify:
+    enabled: true
+    wecomTokenEnv: WeChat_Robot_TOKEN

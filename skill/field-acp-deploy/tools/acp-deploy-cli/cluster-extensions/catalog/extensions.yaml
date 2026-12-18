@@ -1,0 +1,456 @@
+schemaVersion: 1
+
+# Central catalog for ACP extension components.
+# Purpose:
+# - Map product features to required Cluster Plugins / Operators.
+# - Record component type and dependencies so agents do not need to rediscover them.
+# - Keep runtime values such as version/packagePath/startingCSV as placeholders resolved by violet ac / Marketplace per ACP version.
+
+features:
+  - key: global-frontend
+    name: ACP 4.4 Required Aligned Extensions
+    description: 基础安装契约；新装由 bootstrap_packages 在 setup 前准备，详见 references/acp-4.4-installation.md；不是可选能力批量安装项。
+    defaultPlan: acp-4.4-required
+    plans:
+      - key: acp-4.4-required
+        description: 官方要求的 8 个基础匹配扩展；版本来自目标 Core 和完整版本下载清单。
+        recommended: true
+        components:
+          - console
+          - console-central
+          - container-platform
+          - console-marketplace
+          - application-catalog
+          - aiops-base
+          - acp-business
+          - gatewayapi-plugin
+
+  - key: service-exposure
+    name: Envoy Gateway + MetalLB 服务暴露
+    description: 按 ACP 4.4 文档安装 Gateway API、Envoy Gateway 与 MetalLB，并在用户选择该能力后创建地址池和 Gateway API 路由。
+    defaultPlan: envoy-metallb-loadbalancer
+    runbook: references/capability-dependency-workflow.md
+    sourceDocs:
+      - https://docs.alauda.cn/container_platform/4.4/
+    plans:
+      - key: envoy-metallb-loadbalancer
+        recommended: true
+        components:
+          - gatewayapi-plugin
+          - envoy-gateway-operator
+          - metallb-operator
+          - metallb
+        runtimeResources:
+          - metallb-address-pool
+          - gatewayclass
+          - gateway
+          - httproute
+          - backend-service
+        prerequisites:
+          - CTYUN regionID/vpcID/subnetID for IP reservation
+          - reserved IP and subnet CIDR returned by CTYUN
+          - target network permits MetalLB L2/BGP advertisement
+
+  - key: monitoring
+    name: Monitoring
+    description: ACP monitoring capability. Prefer the VictoriaMetrics path because a reusable template is already maintained.
+    defaultPlan: victoriametrics
+    sourceDocs:
+      - https://docs.alauda.io/container_platform/4.4/observability/monitor/install_monitor.html
+    engines:
+      - key: victoriametrics
+        recommended: true
+        reason: Reusable Cluster Plugin template is maintained and validated.
+      - key: prometheus
+        recommended: false
+        reason: Use the prometheus ModulePlugin on the target cluster.
+    plans:
+      - key: victoriametrics
+        description: Install VictoriaMetrics Cluster Plugin to target clusters.
+        recommended: true
+        components:
+          - victoriametrics
+      - key: prometheus
+        description: Install monitoring with Prometheus.
+        recommended: false
+        status: template-maintained
+        components:
+          - prometheus-monitoring
+
+  - key: log
+    name: Logging Service
+    sourceDocs: [https://docs.alauda.io/logging-service/4.4/install/]
+    defaultPlan: clickhouse
+    plans:
+      - key: clickhouse
+        prerequisites: [Kafka, ClickHouse, connection-secrets]
+        components: [log-api, log-storage-operator, logagent]
+      - key: opensearch
+        prerequisites: [Kafka, OpenSearch, connection-secrets]
+        components: [log-api, log-storage-operator, logagent]
+
+  - key: storage-nfs
+    name: NFS CSI Storage
+    description: ACP NFS CSI capability. The cluster plugin installs only the nfs.csi.k8s.io driver; users must provide a reachable NFS server/export and a StorageClass.
+    defaultPlan: nfs-csi
+    plans:
+      - key: nfs-csi
+        description: Install NFS CSI driver and configure/verify NFS StorageClass prerequisites.
+        recommended: true
+        components:
+          - nfs
+    preconditions:
+      - NFS server must already be installed on a reachable machine/node, or an existing NFS server address/path must be provided.
+      - StorageClass must exist or be created with provisioner nfs.csi.k8s.io and server/share parameters.
+      - API automation storage cases should receive the same NFS_SERVER_IP and NFS_SERVER_PATH values.
+
+components:
+  - key: console
+    feature: global-frontend
+    type: clusterPlugin
+    moduleName: console
+    displayName: Alauda Container Platform Web Console
+    scope: global
+    dependencies: []
+    package:
+      appID: console
+      version: ""
+      packagePath: ""
+    install:
+      applyTarget: global
+      targetClusterField: targetCluster
+
+  - key: console-central
+    feature: global-frontend
+    type: clusterPlugin
+    moduleName: console-central
+    displayName: Alauda Container Platform Web Console Central
+    scope: global
+    dependencies:
+      - console
+    package:
+      appID: console-central
+      version: ""
+      packagePath: ""
+    install:
+      applyTarget: global
+      targetClusterField: targetCluster
+
+  - key: container-platform
+    feature: global-frontend
+    type: clusterPlugin
+    moduleName: container-platform
+    displayName: Alauda Container Platform Essentials
+    scope: global
+    dependencies:
+      - console-central
+    package:
+      appID: container-platform
+      version: ""
+      packagePath: ""
+    install:
+      applyTarget: global
+      targetClusterField: targetCluster
+
+  - key: console-marketplace
+    feature: global-frontend
+    type: clusterPlugin
+    moduleName: console-marketplace
+    displayName: Alauda Container Platform Marketplace Web Console
+    scope: global
+    dependencies:
+      - console-central
+      - marketplace-central
+    package:
+      appID: console-marketplace
+      version: ""
+      packagePath: ""
+    install:
+      applyTarget: global
+      targetClusterField: targetCluster
+
+  - key: i18n-zh
+    feature: global-frontend
+    type: clusterPlugin
+    displayName: ACP Chinese Internationalization
+    scope: global
+    resolution:
+      strict: true
+      source:
+        - violet-ac-packages
+        - downloaded-package-descriptor
+    dependencies: []
+    package:
+      appID: i18n-zh
+      version: ""
+      packagePath: ""
+    install:
+      applyTarget: global
+      targetClusterField: targetCluster
+    notes:
+      - appVersion 必须由当前 ACP 4.4 platformVersion 的 violet ac packages 动态解析。
+
+  - key: gatewayapi-plugin
+    feature: global-frontend
+    type: clusterPlugin
+    displayName: ACP Gateway API Plugin
+    scope: global
+    resolution:
+      strict: true
+      source:
+        - violet-ac-packages
+        - downloaded-package-descriptor
+    dependencies: []
+    package:
+      appID: gatewayapi-plugin
+      version: ""
+      packagePath: ""
+    install:
+      applyTarget: global
+      targetClusterField: targetCluster
+    notes:
+      - appVersion 必须由当前 ACP 4.4 platformVersion 的 violet ac packages 动态解析。
+
+  - key: envoy-gateway-operator
+    feature: service-exposure
+    type: operator
+    packageName: envoy-gateway-operator
+    displayName: Envoy Gateway Operator
+    template: templates/operators/envoy-gateway-operator.yaml
+    required: true
+    dependencies:
+      - gatewayapi-plugin
+    status: core
+    package:
+      appID: envoy-gateway-operator
+      version: "<from-core-product>"
+      packagePath: ""
+    install:
+      targetClusterField: targetCluster
+    notes:
+      - 由平台提供，在 OperatorHub 安装。
+      - Core 组件不单独下载或上传。
+
+  - key: metallb-operator
+    feature: service-exposure
+    type: operator
+    packageName: metallb-operator
+    displayName: MetalLB Operator
+    template: templates/operators/metallb-operator.yaml
+    required: true
+    dependencies: []
+    package:
+      appID: metallb-operator
+    install:
+      targetClusterField: targetCluster
+      subscriptionManagedBy: metallb
+
+  - key: metallb
+    feature: service-exposure
+    type: clusterPlugin
+    packageName: metallb
+    displayName: MetalLB
+    template: templates/cluster-plugins/metallb.yaml
+    required: true
+    dependencies: [metallb-operator]
+    package:
+      appID: metallb
+      version: "<from-core-product>"
+      packagePath: ""
+    install:
+      targetClusterField: targetCluster
+
+  - key: web-cli
+    feature: global-frontend
+    type: clusterPlugin
+    displayName: Alauda Container Platform Web Terminal
+    scope: global
+    aliases:
+      - web-terminal
+    dependencies: []
+    package:
+      appID: web-cli
+      version: ""
+      packagePath: ""
+    install:
+      applyTarget: global
+      targetClusterField: targetCluster
+    notes:
+      - appVersion 必须由当前 ACP 4.4 platformVersion 的 violet ac packages 动态解析。
+
+  - key: nfs
+    feature: storage-nfs
+    type: clusterPlugin
+    moduleName: nfs
+    displayName: Alauda Container Platform NFS CSI
+    template: templates/cluster-plugins/nfs.yaml
+    required: true
+    dependencies: []
+    status: template-maintained
+    package:
+      appID: nfs
+      version: ""
+      packagePath: ""
+    install:
+      applyTarget: global
+      targetClusterField: targetCluster
+    storagePreflight:
+      valuesPath: storage.nfs
+      driverName: nfs.csi.k8s.io
+      requiresServer: true
+      requiresStorageClass: true
+    verifyHints:
+      - kubectl get csidriver nfs.csi.k8s.io
+      - kubectl get storageclass <nfs-storageclass-name>
+      - kubectl describe pvc <pvc-name>
+    notes:
+      - ModuleInfo must be applied to Global; target cluster is selected by cpaas.io/cluster-name label.
+      - The NFS CSI plugin does not install an NFS server and does not guarantee a usable StorageClass by itself.
+      - Configure storage.nfs.server.address/path and storage.nfs.storageClass in cluster-extensions values before running storage/API automation tests.
+
+  - key: victoriametrics
+    feature: monitoring
+    type: clusterPlugin
+    moduleName: victoriametrics
+    displayName: Alauda Container Platform Monitoring for VictoriaMetrics
+    template: templates/cluster-plugins/victoriametrics.yaml
+    required: true
+    dependencies: []
+    package:
+      appID: victoriametrics
+      version: ""
+      packagePath: ""
+    install:
+      applyTarget: global
+      targetClusterField: targetCluster
+    verifyHints:
+      - kubectl get moduleplugin | grep victoriametrics
+      - kubectl get moduleconfig | grep victoriametrics
+    notes:
+      - ModuleInfo must be applied to Global; target cluster is selected by cpaas.io/cluster-name label.
+      - Monitoring install docs show ModulePlugin and ModuleConfig checks for victoriametrics before creating ModuleInfo.
+
+  - key: prometheus-monitoring
+    feature: monitoring
+    type: clusterPlugin
+    moduleName: prometheus
+    displayName: Prometheus Monitoring
+    template: templates/cluster-plugins/prometheus.yaml
+    package: {appID: prometheus}
+    status: template-maintained
+    install: {applyTarget: global, targetClusterField: targetCluster}
+
+  - key: log-storage-operator
+    type: operator
+    feature: log
+    template: templates/operators/log-storage-operator.yaml
+    package: {appID: log-storage-operator}
+    install: {namespace: cpaas-system, source: platform}
+    postInstall: [PlatformLogForward/platform-default]
+
+  - key: log-api
+    feature: log
+    type: clusterPlugin
+    moduleName: log-api
+    displayName: Alauda Container Platform Log Essentials
+    aliases:
+      - log enhancement
+      - log UI essentials
+      - 日志增强
+    template: templates/cluster-plugins/log-api.yaml
+    required: true
+    dependencies: []
+    status: template-maintained
+    package:
+      appID: log-api
+      version: ""
+      packagePath: ""
+    install:
+      applyTarget: global
+      targetClusterField: targetCluster
+    notes:
+      - ModulePlugin name from Logging Service 4.3 docs: log-api.
+      - Treat this as the logging essentials/enhancement component. Without it, the logging UI/query entry may be unavailable even if storage and collector are installed.
+      - Install before storage and collector components in the logging plan.
+
+  - key: clickhouse-operator
+    feature: log
+    type: operator
+    packageName: clickhouse-operator
+    displayName: ClickHouse Operator
+    template: ""
+    required: true
+    dependencies: []
+    status: upload-prerequisite
+    package:
+      appID: clickhouse-operator
+      version: ""
+      packagePath: ""
+    install:
+      targetClusterField: targetCluster
+      applyEnabled: false
+      subscriptionManagedBy: logclickhouse
+      requiredAction: upload-package-before-logclickhouse
+    notes:
+      - Required before installing Log Storage for ClickHouse.
+      - Logging Service 4.3 docs require ClickHouse Operator to be uploaded before logclickhouse installation.
+      - The logclickhouse package includes an install-operators chart that creates the ClickHouse Operator Subscription.
+
+  - key: logclickhouse
+    upgradeOnly: true
+    feature: log
+    type: clusterPlugin
+    moduleName: logclickhouse
+    displayName: Alauda Container Platform Log Storage for ClickHouse
+    template: templates/cluster-plugins/logclickhouse.yaml
+    requiredWhen:
+      storageBackend: clickhouse
+    dependencies:
+      - log-api
+      - clickhouse-operator
+    status: template-maintained
+    package:
+      appID: log-clickhouse
+      version: ""
+      packagePath: ""
+    install:
+      applyTarget: global
+      targetClusterField: targetCluster
+    notes:
+      - ModulePlugin name from Logging Service 4.3 docs: logclickhouse.
+      - Depends on ClickHouse Operator being uploaded/available before plugin install.
+      - For single-node labs, set components.clickhouse.type to single; normal requires exactly three LocalVolume nodes or replicas.
+
+  - key: logagent
+    feature: log
+    type: clusterPlugin
+    moduleName: logagent
+    template: templates/cluster-plugins/logagent.yaml
+    package: {appID: log-agent}
+    dependencies: [log-api, log-storage-operator]
+    prerequisites: [PlatformLogForward/platform-default-Ready]
+    install: {applyTarget: global, targetClusterField: targetCluster}
+
+  - key: logcenter
+    upgradeOnly: true
+    feature: log
+    type: clusterPlugin
+    moduleName: logcenter
+    displayName: Alauda Container Platform Log Storage for Elasticsearch
+    template: templates/cluster-plugins/logcenter.yaml
+    requiredWhen:
+      storageBackend: elasticsearch
+    recommended: false
+    dependencies:
+      - log-api
+    status: pending-template
+    package:
+      appID: "<from-violet-ac-or-marketplace>"
+      version: ""
+      packagePath: ""
+    install:
+      applyTarget: global
+      targetClusterField: targetCluster
+    notes:
+      - ModulePlugin name from Logging Service 4.3 docs: logcenter.
+      - Keep only for compatibility. Prefer ClickHouse storage for new logging deployments.

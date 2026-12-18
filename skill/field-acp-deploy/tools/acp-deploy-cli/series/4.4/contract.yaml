@@ -1,0 +1,112 @@
+schemaVersion: 1
+series: "4.4"
+versionPolicy: major-minor-series
+logicVersion: "2026-12-15"
+onlineDocs:
+  baselineStatus: verified
+  recheckWhen:
+  - series-contract-missing
+  - core-package-layout-changed
+  - required-aligned-extension-set-changed
+  - user-requests-unsupported-capability
+  sources:
+  - https://docs.alauda.cn/container_platform/4.4/install/prepare/download.html
+  - https://docs.alauda.cn/container_platform/4.4/install/installing.html
+  - https://docs.alauda.cn/container_platform/4.4/install/validation.html
+  - https://docs.alauda.cn/container_platform/4.4/install/troubleshooting.html
+  - https://docs.alauda.cn/container_platform/4.4/install/next_steps.html
+installation:
+  corePackage: installer-core-v<acpVersion>-x86.tar
+  architecture: amd64
+  requiredAlignedExtensions:
+  - console
+  - console-central
+  - console-marketplace
+  - application-catalog
+  - aiops-base
+  - container-platform
+  - acp-business
+  - gatewayapi-plugin
+  setupRequiresPluginsDirectory: true
+  optionalPackagesNeverAutoInstall: true
+  disableBuiltinElasticsearch:
+    runOnMaster: false
+    isUseDefault: false
+  verification:
+  - installer-progress-success
+  - exact-node-membership-and-ready
+  - clustermodule-global-healthy
+  - required-moduleinfo-exact-versions
+  - apprelease-healthy
+  - system-pods-ready
+  - console-get-2xx
+  - browser-login-and-interaction
+performance:
+  normalInstallDoesNotFetchOnlineDocs: true
+  staticCompression: gzip-via-alb2-configmap
+  preserveHttp2: true
+  vpnCongestionControl: evidence-only-route-scoped
+demos:
+  runbook: references/acp-4.4-demo-deployment.md
+  catalog: references/demo-catalog.yaml
+  dependencyRunbook: references/capability-dependency-workflow.md
+  selectionFile: references/demo-selection.md
+  defaultInstall: none
+  namespacePolicy: one-project-one-namespace
+  runtimeRunbook: tools/acp-deploy-cli/demo-kit/container/image-and-runtime-runbook.md
+  imagePolicy:
+    defaultSource: public
+    internetRequiredByDefault: true
+    pinnedImages:
+      staticWeb: docker.io/library/nginx:1.27-alpine
+      configSecret: docker.io/library/busybox:1.36.1
+      jobs: docker.io/library/busybox:1.36.1
+    allowInternalMirrorOverride: true
+    forbidTags:
+    - latest
+  webRuntime:
+    containerPort: 8080
+    servicePort: 80
+    healthPaths:
+    - /healthz
+    - /readyz
+    metadataPaths:
+    - /version
+    - /metrics
+    pageLanguage: en
+    pageSource: managed-configmap
+  serviceExposure:
+    dependencies:
+    - gatewayapi-plugin
+    - envoy-gateway-operator
+    - metallb-operator
+    - metallb
+    - ctyun-ip-reservation
+    acceptance:
+    - metallb-address-pool-advertised
+    - loadbalancer-external-address-assigned
+    - gateway-and-route-programmed
+    - external-http-request-succeeds
+workflow:
+  profile: profiles/acp/4.4.yaml
+  defaultImage: Kylin-Server_V11-x86_64
+  repositories:
+    kubernetesRepository: acp/kube-node
+    criRepository: acp/cri-containerd
+  products: []
+  bootstrap: aligned
+  stages:
+  - version-and-manifest
+  - os-and-quota
+  - instances
+  - initialize
+  - core
+  - aligned-extensions
+  - setup
+  - global
+  - verify-global
+  - workload-if-requested
+  - verify-workload-if-requested
+  - demos-if-requested
+  deliveryPatches:
+  - 4.4.2

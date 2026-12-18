@@ -1,0 +1,46 @@
+schemaVersion: 1
+series: '4.3'
+versionPolicy: major-minor-series
+logicVersion: '2026-12-15'
+onlineDocs:
+  baselineStatus: profile-only
+installation:
+  corePackage: installer-core-v<acpVersion>-x86.tar
+  architecture: amd64
+  requiredAlignedExtensions: []
+  disableBuiltinElasticsearch:
+    runOnMaster: false
+    isUseDefault: false
+  verification:
+  - installer-progress-success
+  - exact-node-membership-and-ready
+  - clustermodule-global-healthy
+  - apprelease-healthy
+  - system-pods-ready
+  - console-get-2xx
+  - browser-login-and-interaction
+demos:
+  defaultInstall: none
+  catalog: references/demo-catalog.yaml
+  selectionFile: references/demo-selection.md
+workflow:
+  profile: profiles/acp/4.3.yaml
+  defaultImage: Kylin-Server_V10_SP3_2403-x86_64
+  repositories:
+    kubernetesRepository: ait/kube-node
+    criRepository: ait/cri-containerd
+  products: []
+  bootstrap: profile
+  stages:
+  - version-and-manifest
+  - os-and-quota
+  - instances
+  - initialize
+  - core
+  - setup
+  - global
+  - verify-global
+  - workload-if-requested
+  - verify-workload-if-requested
+  - demos-if-requested
+  deliveryPatches: []

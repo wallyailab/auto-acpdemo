@@ -1,0 +1,10 @@
+key: servicemesh
+name: Service Mesh
+status: planned
+demos:
+- key: mesh-traffic
+  name: 网格流量治理
+  dependencies:
+  - container-platform
+  execution:
+    status: planned

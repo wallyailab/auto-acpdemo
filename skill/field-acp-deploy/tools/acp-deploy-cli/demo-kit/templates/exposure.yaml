@@ -1,0 +1,77 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: envoy-gateway-operator
+---
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: acp-demo-pool
+  namespace: metallb-system
+spec:
+  addresses:
+  - __VIP__/32
+---
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: acp-demo-pool
+  namespace: metallb-system
+spec:
+  ipAddressPools:
+  - acp-demo-pool
+---
+apiVersion: envoy-gateway.alauda.io/v1
+kind: EnvoyGatewayCtl
+metadata:
+  name: cpaas-default
+  namespace: envoy-gateway-operator
+spec:
+  config:
+    envoyGateway:
+      provider:
+        kubernetes:
+          deploy:
+            type: ControllerNamespace
+        type: Kubernetes
+  deployment:
+    envoyGateway:
+      resources:
+        limits:
+          cpu: '1'
+          memory: 1024Mi
+        requests:
+          cpu: 100m
+          memory: 256Mi
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: acp-demo-gateway
+  namespace: acp-demo-workloads
+spec:
+  gatewayClassName: envoy-gateway-operator-cpaas-default
+  listeners:
+  - name: http
+    protocol: HTTP
+    port: 80
+    allowedRoutes:
+      namespaces:
+        from: Same
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: acp-demo-route
+  namespace: acp-demo-workloads
+spec:
+  parentRefs:
+  - name: acp-demo-gateway
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /
+    backendRefs:
+    - name: acp-demo-web
+      port: 80

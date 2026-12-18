@@ -1,0 +1,185 @@
+schemaVersion: 1
+workflowKind: scenario-workflow
+scenario:
+  key: quick-create-democluster
+  name: 默认 ACP Demo 集群
+  description: Global 一主四工作节点，ACP 4.5 起独立部署 Registry。
+shortPrompt:
+  routing: default-or-explicit
+  patterns:
+  - 使用内置场景 quick-create-democluster：ACP <acpVersion>
+  - 场景 quick-create-democluster：ACP <acpVersion>
+  requiredInputs:
+  - acpVersion
+  optionalInputs:
+  - osImage
+  - installerDownload
+  - cloudRegion
+  - availabilityZone
+  defaults:
+    osImage: <resolve-from-os-compatibility>
+  doNotAskDefaults:
+  - Global cluster name
+  - Global single control-plane topology and resource spec
+  - Global master IP endpoint
+  - Global high-availability VIP
+  - Workload cluster
+  - NFS preparation
+  - optional cluster extensions and Operators (install only when explicitly requested)
+  - API automation test
+  askOnlyWhen:
+  - ACP major.minor series profile does not exist
+  - installer download mode is url but installer download command or URL is missing
+  - CTYUN_RELAY_AK or CTYUN_RELAY_SK is missing before creating cloud hosts
+  - SSH key is missing
+  - OS image cannot be resolved by the image catalog or is inconsistent with the ACP version policy
+  - user requests resource release or deletion
+requiredFiles:
+  scenario: tools/acp-deploy-cli/scenarios/quick-create-democluster.yaml
+  profileTemplate: tools/acp-deploy-cli/profiles/acp/<acpSeries>.yaml
+  profileSeriesFrom: acpVersion major.minor
+  globalValuesTemplate: tools/acp-deploy-cli/global-orchestrator/values/quick-global-values.template.yaml
+  imageCatalog: tools/acp-deploy-cli/instance-manager/image-catalog.json
+  osCompatibility: tools/acp-deploy-cli/scenarios/os-compatibility.yaml
+execution:
+  mode: quick-create-democluster
+  autoYesWhenInputsComplete: true
+  resourceBudget:
+    maxCpu: 48
+    maxMemoryGiB: 96
+    maxDiskGiB: 600
+  valuesNaming:
+    runIdFormat: <slug>-<YYYYMMDD-HHMMSS>-<4hex>
+    globalValues: global-orchestrator/values/values-<runId>.yaml
+    requireExplicitValuesArg: true
+  phaseOrder:
+  - credential-preflight
+  - resolve-image
+  - create-global-instances
+  - collect-global-network
+  - notify-instances
+  - deploy-global
+  - collect-summary
+  skippedPhases:
+  - create-workload-instances
+  - create-workload-cluster
+  - prepare-nfs-server
+  - install-optional-cluster-extensions
+  toolCommands:
+    credential-preflight:
+      description: 检查 CTYUN_RELAY_AK/CTYUN_RELAY_SK 和 SSH key。
+    resolve-image:
+      description: 先按完整 ACP 版本从 os-compatibility.yaml 选择默认 OS，再从 image-catalog 解析对应 x86_64 公共镜像并校验场景默认值一致性。
+    create-global-instances:
+      description: 先用 scenario_policy 按版本生成 spec，再通过 scenario-workflow 分组创建。
+    deploy-global:
+      command: python3 global-orchestrator/global_orchestrator.py --values global-orchestrator/values/values-<runId>.yaml
+        --step all --yes
+    notify-instances:
+      description: Global 云主机开通完成后发送一次非敏感机器摘要通知。
+cloudInstances:
+  ssh:
+    username: root
+    port: 22
+    keyFile: ~/.ssh/id_rsa
+    publicKeyFile: ~/.ssh/id_rsa.pub
+  image:
+    valueFromInput: osImage
+    defaultValue: <resolved-from-os-compatibility>
+    defaultImageID: <resolved-from-image-catalog>
+    defaultImageType: 1
+    architecture: x86_64
+    compatibilityPolicy: scenarios/os-compatibility.yaml
+    resolvePolicy: catalog-first-public-fallback
+  groups:
+  - key: global-master
+    role: global-control-plane
+    count: 1
+    namePrefix: global-master
+    flavorName: c7.3xlarge.2
+    resources:
+      cpu: 12
+      memoryGiB: 24
+    systemDisk:
+      sizeGiB: 50
+    attachDataDisks:
+    - sizeGiB: 50
+      type: SATA
+  - key: global-worker
+    role: global-worker
+    count: 4
+    namePrefix: global-worker
+    flavorName: s2.2xlarge.2
+    resources:
+      cpu: 8
+      memoryGiB: 16
+    systemDisk:
+      sizeGiB: 50
+    attachDataDisks:
+    - sizeGiB: 50
+      type: SATA
+  - key: global-registry
+    role: global-registry
+    count: 1
+    namePrefix: global-registry
+    flavorName: s2.xlarge.2
+    resources:
+      cpu: 4
+      memoryGiB: 8
+    systemDisk:
+      sizeGiB: 50
+    attachDataDisks:
+    - sizeGiB: 50
+      type: SATA
+global:
+  valuesTemplate: global-orchestrator/values/quick-global-values.template.yaml
+  clusterName: global
+  globalExtensions:
+    enabled: false
+    installWithinDeployGlobal: false
+    plugins: []
+  descriptionTemplate: ACP <acpVersion> quick Global-only environment on <resolved-os-image>
+  version:
+    acpVersion: <acpVersion>
+    platformVersion: v<acpVersion>
+  controlPlanes:
+    fromInstanceGroup: global-master
+  runtimeValues:
+    installerHostIpFromInstanceGroup: global-registry
+    vipAddressFromInstanceGroup: global-master
+    consoleClusterHAFromInstanceGroup: global-master
+    consolePlatformDomainFromInstanceGroup: global-master
+  vip:
+    provider: node-ip
+    selfVip: false
+    vrid: 0
+    requireHighAvailability: false
+  nodes:
+    controlPlanesAppDeployable: true
+  installer:
+    downloadMode: ctyun-repository
+    downloadFromInput: installerDownload
+    downloadFromInputBehavior: optional-url-override
+    packagePathTemplate: /root/installer-core-v<acpVersion>-x86.tar
+    extractDir: /root
+    setupDir: /root/installer
+    setupScript: setup.sh
+  network:
+    cniType: ovn
+    dualStack: false
+    ipv4:
+      clusterCIDR: 10.3.0.0/16
+      serviceCIDR: 10.4.0.0/16
+      joinCIDR: 100.64.0.0/16
+  workers:
+    fromInstanceGroup: global-worker
+workload:
+  enabled: false
+nfs:
+  enabled: false
+extensions:
+  enabled: false
+versionPolicy:
+  registryFromSeries: '4.5'
+  dataDiskGiBBefore: 70
+  dataDiskGiBFrom: 50

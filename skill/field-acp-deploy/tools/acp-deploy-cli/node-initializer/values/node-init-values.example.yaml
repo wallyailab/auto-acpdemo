@@ -1,0 +1,53 @@
+agent:
+  ip: 10.0.0.10
+  username: root
+  port: 22
+  keyFile: ~/.ssh/id_rsa
+  password: ""
+  packagePath: /root/installer-core.tar
+  extractDir: /root
+  initScriptRelativePath: installer/res/init.sh
+  initScriptPath: /root/installer/res/init.sh
+
+targets:
+  - ip: 10.0.0.11
+    username: root
+    port: 22
+    keyFile: ~/.ssh/id_rsa
+    password: ""
+
+init:
+  remoteInitPath: /tmp/init.sh
+  nameserver: 223.5.5.5
+  lockResolvConf: true
+  # Global kind / installer 节点依赖；即使自定义列表遗漏，工具也会补齐 wget/tar/skopeo。
+  agentRequiredCommands:
+    - wget
+    - tar
+    - skopeo
+  # 所有目标节点依赖；即使自定义列表遗漏，工具也会补齐 iptables/tar。
+  requiredCommands:
+    - iptables
+    - tar
+  cleanupKylinRunc: true
+  growRootPartition: true
+  updateCmdline: true
+  rebootNoticeSeconds: 10
+
+grub:
+  path: /etc/default/grub
+  cmdlineKey: GRUB_CMDLINE_LINUX
+  autoFixDuplicate: true
+  backupBeforeFix: true
+  backupSuffix: .bak-node-initializer
+  duplicateStrategy: remove-earlier-keep-last
+
+ssh:
+  connectTimeout: 10
+  strictHostKeyChecking: no
+  knownHostsFile: /dev/null
+  batchMode: true
+
+execution:
+  dryRun: true
+  continueOnError: false

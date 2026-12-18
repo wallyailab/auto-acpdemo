@@ -1,0 +1,65 @@
+global
+    log     127.0.0.1 local0
+    nbproc 1
+    maxconn 51200
+    pidfile /etc/haproxy/haproxy.pid
+    tune.ssl.default-dh-param 2048
+
+defaults
+    mode tcp
+    maxconn 51200
+    option redispatch
+    option abortonclose
+    timeout connect 5000ms
+    timeout client 2m
+    timeout server 2m
+    log global
+    balance roundrobin
+
+# Optional HTTP stats listener. Enable and configure it only in the runtime values.
+# listen stats
+#     bind <stats-listen-address>:2936
+#     mode http
+#     stats enable
+#     stats refresh 10s
+#     stats hide-version
+#     stats uri /admin
+
+frontend cpaas_global_frontend_443
+    bind __GLOBAL_LISTEN_ADDRESS__:443
+    mode tcp
+    default_backend cpaas_global_443
+
+frontend cpaas_global_frontend_6443
+    bind __GLOBAL_LISTEN_ADDRESS__:6443
+    mode tcp
+    default_backend cpaas_global_6443
+
+frontend cpaas_global_frontend_11443
+    bind __GLOBAL_LISTEN_ADDRESS__:11443
+    mode tcp
+    default_backend cpaas_global_11443
+
+backend cpaas_global_443
+    mode tcp
+    balance roundrobin
+    default-server on-marked-down shutdown-sessions
+    server global-1 __GLOBAL_CP_1_IP__:443 check port 443 inter 1000 maxconn 51200
+    server global-2 __GLOBAL_CP_2_IP__:443 check port 443 inter 1000 maxconn 51200
+    server global-3 __GLOBAL_CP_3_IP__:443 check port 443 inter 1000 maxconn 51200
+
+backend cpaas_global_6443
+    mode tcp
+    balance roundrobin
+    default-server on-marked-down shutdown-sessions
+    server global-1 __GLOBAL_CP_1_IP__:6443 check port 6443 inter 1000 maxconn 51200 verify none
+    server global-2 __GLOBAL_CP_2_IP__:6443 check port 6443 inter 1000 maxconn 51200 verify none
+    server global-3 __GLOBAL_CP_3_IP__:6443 check port 6443 inter 1000 maxconn 51200 verify none
+
+backend cpaas_global_11443
+    mode tcp
+    balance roundrobin
+    default-server on-marked-down shutdown-sessions
+    server global-1 __GLOBAL_CP_1_IP__:11443 check port 11443 inter 1000 maxconn 51200
+    server global-2 __GLOBAL_CP_2_IP__:11443 check port 11443 inter 1000 maxconn 51200
+    server global-3 __GLOBAL_CP_3_IP__:11443 check port 11443 inter 1000 maxconn 51200

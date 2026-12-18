@@ -1,0 +1,139 @@
+key: container
+name: 容器
+demos:
+- key: app-deploy
+  name: 应用部署
+  selection: 0
+  dependencies:
+  - container-platform
+  - storage-class
+  - acp-storage-operator
+  - local-storage-operator
+  - csi-snapshot-operator
+  - topolvm-operator
+  - metrics-server
+  includes:
+  - Deployment
+  - ConfigMap
+  - Secret
+  - Service
+  - StatefulSet
+  - PVC
+  - HPA
+  - Job
+  - CronJob
+  acceptance: Deployment Ready, ConfigMap/Secret 注入, PVC Bound, HPA object present, Job completed and CronJob created
+  execution:
+    skill: acp-container-demo-automation
+    demoIds:
+    - web-basic
+    - config-secret
+    - stateful-storage
+    - hpa
+    - jobs
+- key: security-observability
+  name: 安全与可观测性
+  selection: 0
+  dependencies:
+  - container-platform
+  includes:
+  - ServiceAccount
+  - Role
+  - RoleBinding
+  - NetworkPolicy
+  - logs
+  - events
+  - metrics
+  acceptance: Verify permissions, network policy and telemetry
+  execution:
+    skill: acp-container-demo-automation
+    demoIds:
+    - rbac
+    - network-policy
+    - observability
+- key: service-exposure
+  name: 服务暴露
+  selection: 0
+  dependencies:
+  - app-deploy
+  - gatewayapi-plugin
+  - envoy-gateway-operator
+  - metallb-operator
+  - metallb
+  - ctyun-ip-reservation
+  includes:
+  - MetalLB address pool
+  - GatewayClass
+  - Gateway
+  - HTTPRoute
+  - LoadBalancer Service
+  acceptance: external address assigned and HTTP request succeeds
+  execution:
+    skill: field-acp-deploy
+    workflow: service-exposure
+    status: implemented
+- key: jobs
+  name: 任务执行
+  selection: 0
+  dependencies:
+  - container-platform
+  includes:
+  - Job
+  - CronJob
+  acceptance: Job completed and CronJob created
+  execution:
+    skill: acp-container-demo-automation
+    demoIds:
+    - jobs
+- key: rollout-rollback
+  name: 发布与回滚
+  selection: 0
+  dependencies:
+  - container-platform
+  includes:
+  - Deployment rollout
+  - revision
+  - rollback
+  acceptance: revision changes and rollback restores service
+  execution:
+    skill: acp-container-demo-automation
+    demoIds:
+    - release-rollback
+- key: gateway-routing
+  name: Gateway API 路由
+  selection: 0
+  dependencies:
+  - gatewayapi-plugin
+  - envoy-gateway-operator
+  - metallb-operator
+  - metallb
+  - ctyun-ip-reservation
+  includes:
+  - GatewayClass
+  - Gateway
+  - HTTPRoute
+  - backend Service
+  acceptance: route status Accepted/Programmed and request reaches backend
+  execution:
+    skill: field-acp-deploy
+    workflow: service-exposure
+    status: implemented
+- key: persistent-storage
+  name: 持久化存储
+  selection: 0
+  dependencies:
+  - storage-class
+  - acp-storage-operator
+  - local-storage-operator
+  - csi-snapshot-operator
+  - topolvm-operator
+  includes:
+  - StatefulSet
+  - PVC
+  - StorageClass
+  acceptance: PVC Bound and data survives Pod recreation
+  execution:
+    skill: acp-container-demo-automation
+    demoIds:
+    - stateful-storage
+status: available

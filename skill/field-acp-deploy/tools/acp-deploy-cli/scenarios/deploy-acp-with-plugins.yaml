@@ -1,0 +1,289 @@
+schemaVersion: 1
+workflowKind: scenario-workflow
+scenario:
+  key: deploy-acp-with-plugins
+  name: 部署 ACP 环境和常用插件
+  description: 使用固定拓扑部署 Global、Workload、NFS、监控和日志插件，交付可直接使用的 ACP 环境。
+shortPrompt:
+  routing: explicit-key-only
+  patterns:
+  - 使用内置场景 deploy-acp-with-plugins：ACP <acpVersion>，OS <osImage>
+  - 场景 deploy-acp-with-plugins：ACP <acpVersion>，OS <osImage>
+  requiredInputs:
+  - osImage
+  - acpVersion
+  optionalInputs:
+  - installerDownload
+  - workloadClusterName
+  - cloudRegion
+  - availabilityZone
+  doNotAskDefaults:
+  - global node count and spec
+  - workload node count and spec
+  - required extension feature list
+  - Global cluster name
+  - default workload cluster name
+  askOnlyWhen:
+  - OS image cannot be resolved by imageID, imageName, or image-catalog aliases
+  - ACP 4.4 OS is not Kylin V11 or Ubuntu 22.04 LTS with kernel 5.15.0-56-generic
+  - ACP major.minor series profile does not exist
+  - installer download mode is url but installer download command or URL is missing
+  - AC_ACCOUNT/AC_USERNAME/AC_PASSWORD is missing when downloading installer via violet
+    ac
+  - CTYUN_RELAY_AK or CTYUN_RELAY_SK is missing before creating cloud hosts
+  - image login/key injection method is unknown
+  - user requests resource release or deletion
+requiredFiles:
+  scenario: tools/acp-deploy-cli/scenarios/deploy-acp-with-plugins.yaml
+  profileTemplate: tools/acp-deploy-cli/profiles/acp/<acpSeries>.yaml
+  profileSeriesFrom: acpVersion major.minor
+  imageCatalog: tools/acp-deploy-cli/instance-manager/image-catalog.json
+  osCompatibility: tools/acp-deploy-cli/scenarios/os-compatibility.yaml
+execution:
+  mode: full-flow
+  autoYesWhenInputsComplete: true
+  resourceBudget:
+    maxCpu: 48
+    maxMemoryGiB: 96
+    maxDiskGiB: 600
+  valuesNaming:
+    runIdFormat: <slug>-<YYYYMMDD-HHMMSS>-<4hex>
+    globalValues: global-orchestrator/values/values-<runId>.yaml
+    workloadValues: workload-cluster/values/values-<workloadClusterName>-<runId>.yaml
+    extensionsValues: cluster-extensions/values/values-extensions-<runId>.yaml
+    requireExplicitValuesArg: true
+  phaseOrder:
+  - credential-preflight
+  - resolve-image
+  - create-global-instances
+  - create-workload-instances
+  - deploy-global
+  - create-workload-cluster
+  - prepare-nfs-server
+  - install-cluster-extensions
+  - collect-summary
+  toolCommands:
+    credential-preflight:
+      description: 检查 CTYUN_RELAY_AK/CTYUN_RELAY_SK、SSH key 和必要 env。
+    resolve-image:
+      description: 使用 imageID 或 image catalog 解析镜像名和 aliases，并在创建资源前按 os-compatibility.yaml
+        校验；ACP 4.4 支持 Kylin V11、Ubuntu 22.04 LTS（内核 5.15.0-56-generic）；ACP 4.5+ 按对应文档校验 OS。
+    create-global-instances:
+      command: python3 instance-manager/ctyun_instance_manager.py create
+    create-workload-instances:
+      command: python3 instance-manager/ctyun_instance_manager.py create
+    deploy-global:
+      command: python3 global-orchestrator/global_orchestrator.py --values global-orchestrator/values/values-<runId>.yaml
+        --step all --yes
+    create-workload-cluster:
+      command: python3 workload-cluster/workload_cluster.py --values workload-cluster/values/values-<workloadClusterName>-<runId>.yaml
+        --step all --yes
+    install-cluster-extensions:
+      command: python3 cluster-extensions/cluster_extensions.py --values cluster-extensions/values/values-extensions-<runId>.yaml
+        --step all --yes
+cloudInstances:
+  ssh:
+    username: root
+    port: 22
+    keyFile: ~/.ssh/id_rsa
+    publicKeyFile: ~/.ssh/id_rsa.pub
+  image:
+    valueFromInput: osImage
+    defaultImageType: auto
+    compatibilityPolicy: scenarios/os-compatibility.yaml
+    resolvePolicy: catalog-first-public-fallback
+    resolveBy:
+    - imageID
+    - imageName
+    - alias
+    - publicImageNameAsID
+  groups:
+  - key: global-master
+    role: global-control-plane
+    count: 1
+    namePrefix: global-master
+    flavorName: s2.4xlarge.2
+    resources:
+      cpu: 16
+      memoryGiB: 32
+    systemDisk:
+      sizeGiB: 100
+    attachDataDisks: []
+  - key: workload-master
+    role: workload-control-plane
+    count: 1
+    namePrefix: workload-master
+    flavorName: s2.2xlarge.2
+    resources:
+      cpu: 8
+      memoryGiB: 16
+    systemDisk:
+      sizeGiB: 50
+    attachDataDisks: []
+  - key: workload-worker
+    role: workload-worker
+    count: 3
+    namePrefix: workload-worker
+    flavorName: s2.2xlarge.2
+    resources:
+      cpu: 8
+      memoryGiB: 16
+    systemDisk:
+      sizeGiB: 50
+    attachDataDisks:
+    - sizeGiB: 20
+      type: SATA
+    - sizeGiB: 20
+      type: SATA
+global:
+  clusterName: global
+  descriptionTemplate: ACP <acpVersion> environment with common plugins
+  controlPlanes:
+    fromInstanceGroup: global-master
+  vip:
+    provider: ctyun-havip
+    selfVip: true
+    vrid: 137
+  nodes:
+    controlPlanesAppDeployable: true
+  installer:
+    downloadMode: ctyun-repository
+    downloadFromInput: installerDownload
+    downloadFromInputBehavior: optional-url-override
+    packagePathTemplate: /root/installer-core-v<acpVersion>-x86.tar
+    extractDir: /root
+    setupDir: /root/installer
+    setupScript: setup.sh
+  acCli:
+    installAfterInstallerDownload: true
+    loginAfterGlobalInstall: true
+    session: apitest
+    tokenOutputFile: global-orchestrator/state/<runId>-platform-token.env
+    tokenExpirationYears: 10
+    enabled: false
+  network:
+    cniType: ovn
+    dualStack: false
+    ipv4:
+      clusterCIDR: 10.3.0.0/16
+      serviceCIDR: 10.4.0.0/16
+      joinCIDR: 100.64.0.0/16
+workload:
+  version:
+    policy: same-as-global
+    source: kubernetes.global
+  defaultClusterName: workload-1
+  accessBackend: kubectl
+  acSession: apitest
+  acCluster: global
+  controlPlanes:
+    fromInstanceGroup: workload-master
+  workers:
+    fromInstanceGroup: workload-worker
+  apiServer:
+    useControlPlaneIPAsEndpointWhenSingleMaster: true
+    ha:
+      provider: ctyun-havip
+    keepalived:
+      enabled: false
+      defaultVridStart: 0
+      type: external
+  registry:
+    fromGlobalSecret: true
+  network:
+    type: kube-ovn
+    transmitType: overlay
+    stack: Ipv4
+    podCIDR: 10.5.0.0/16
+    serviceCIDR: 10.6.0.0/16
+    joinCIDR: 100.65.0.0/16
+    dnsDomain: cluster.local
+    device: ''
+nfs:
+  enabled: true
+  targetCluster: workload-1
+  server:
+    mode: workload-master-node
+    nodeFromInstanceGroup: workload-master
+    path: /nfs_data/int
+  storageClass:
+    create: true
+    name: nfs-csi
+    provisioner: nfs.csi.k8s.io
+    protocolVersion: '4.1'
+    reclaimPolicy: Delete
+    volumeBindingMode: Immediate
+    allowVolumeExpansion: true
+    mountOptions:
+    - nfsvers=4.1
+extensions:
+  enabled: true
+  accessBackend: kubectl
+  acSession: apitest
+  targetClusters:
+  - global
+  - workload-1
+  features:
+  - key: monitoring
+    plan: victoriametrics
+    components:
+    - name: victoriametrics
+      targetCluster: global
+      mode: full
+      description: Global 安装 VictoriaMetrics 全量模块，作为统一监控存储和查询端。
+    - name: victoriametrics
+      targetCluster: workload-1
+      mode: vmagent-only
+      description: Workload 只安装 vmagent，依赖 Global 的 VictoriaMetrics。
+      crossClusterDependency:
+        victoriametrics: global
+  - key: log
+    plan: clickhouse
+    components:
+    - name: log-api
+      targetCluster: global
+      role: log-api
+    - name: clickhouse-operator
+      targetCluster: global
+      role: storage-prerequisite
+      resourceType: operator
+      installMode: upload-prerequisite
+      apply:
+        enabled: false
+      subscriptionManagedBy: logclickhouse
+      description: 只先上传 Operator 扩展包；不要生成 ModuleInfo，也不要直接创建 Subscription，logclickhouse
+        会通过 install-operators chart 管理。
+    - name: logclickhouse
+      targetCluster: global
+      role: storage
+      description: 日志存储组件只安装在 Global。
+    - name: logagent
+      targetCluster: global
+      role: collector
+      storageCluster: global
+    - name: logagent
+      targetCluster: workload-1
+      role: collector
+      storageCluster: global
+      description: 日志采集组件在 Global 和 Workload 都安装，统一写入 Global 日志存储。
+  - key: storage-nfs
+    plan: nfs-csi
+    components:
+    - name: nfs
+      targetCluster: workload-1
+      description: NFS CSI 只安装在业务集群。
+  packageFromProfile: true
+  versionResolution: violet-ac-packages
+deploymentScope:
+  purpose: 部署一套包含 Global、Workload、NFS、监控和日志插件的可用 ACP 环境。
+  resources:
+  - Global 集群
+  - Workload 集群
+  - NFS server 与 StorageClass
+  - monitoring：Global VictoriaMetrics + Workload vmagent
+  - logging：Global log-api/logclickhouse/logagent + Workload logagent
+  completionChecks:
+  - Global 和 Console 可访问
+  - Workload 集群 Ready
+  - NFS 与插件资源 Ready
+  - 扩展包上传、资源 apply、wait 与 verify 完成

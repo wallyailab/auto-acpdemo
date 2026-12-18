@@ -1,0 +1,222 @@
+schemaVersion: 1
+profile:
+  series: "4.0"
+  versionPolicy: major-minor-series
+  acpVersion: <acpVersion>
+  platformVersion: v<acpVersion>
+  description: ACP 4.0 系列兼容 profile；暂复用 4.2 系列配置，完整版本由部署输入注入，实际使用测试后再按差异调整。
+  basedOnSeries: "4.2"
+  versionRepositoryPolicy: legacy-ait
+  validationStatus: pending-real-world-test
+
+installer:
+  downloadMode: ctyun-repository
+  archiveNameTemplate: installer-core-v<acpVersion>-x86.tar
+  packagePathTemplate: /root/installer-core-v<acpVersion>-x86.tar
+  extractDir: /root
+  setupDir: /root/installer
+  setupScript: setup.sh
+  initScriptRelativePath: installer/res/init.sh
+  violetAc:
+    arch: x86
+    platformVersion: v<acpVersion>
+    downloadCommand: download-pkg
+    downloadDirectory: /root
+    runPackagesBeforeDownload: false
+  # ACP 4.0 installer 默认会选中全部产品；Global 初装时显式限制为基础平台和容器平台，
+  # 并按所有 ACP profile 的统一默认值关闭内置 Elasticsearch。其它产品与日志能力由后续
+  # 受控扩展流程按场景安装，避免安装阶段请求 installer 包中不存在的 ModulePlugin。
+  globalConfig:
+    product:
+      - base
+      - acp
+    elasticSearch:
+      runOnMaster: false
+      isUseDefault: false
+
+acCli:
+  enabled: false
+  install:
+    enabled: true
+    force: false
+    url: https://downloads.invalid/attachments/knowledge/acp_cli/ac-linux-amd64
+    path: /usr/bin/ac
+  login:
+    enabled: true
+    session: apitest
+    username: admin
+    # 登录继承本次 global.admin.password，避免旧默认值覆盖实际凭据。
+  token:
+    enabled: true
+    kubeconfig: /root/.kube/config
+    description: acp-deploy
+    expirationYears: 10
+    outputEnvName: ACP_PLATFORM_TOKEN
+    # 生成真实 values 时必须把 <runId> 替换为本次唯一 runId。
+    outputFile: global-orchestrator/state/<runId>-platform-token.env
+
+kubernetes:
+  global:
+    kubernetes: latest
+    cri: latest
+    kubernetesRepository: ait/kube-node
+    criRepository: ait/cri-containerd
+  workload:
+    # 与 Global 使用相同的动态版本和仓库策略，禁止在 profile 中写死版本。
+    kubernetes: latest
+    cri: latest
+    kubernetesRepository: ait/kube-node
+    criRepository: ait/cri-containerd
+
+extensions:
+  violet:
+    platformVersion: v<acpVersion>
+    arch: amd64
+    packageCommand: packages
+    downloadCommand: download-app
+    runPackagesBeforeDownload: true
+  plugins:
+    victoriametrics:
+      package:
+        appID: victoriametrics
+      defaultConfig:
+        storage:
+          type: LocalVolume
+          capacity: 30
+          path: /cpaas/monitoring
+        replicas: 1
+        agentOnly: false
+        agentReplicas: 1
+        size: Small
+      modes:
+        full:
+          agentOnly: false
+          crossClusterDependency:
+            victoriametrics: ""
+        vmagent-only:
+          agentOnly: true
+          crossClusterDependency:
+            victoriametrics: global
+    log-api:
+      package:
+        appID: log-api
+    logclickhouse:
+      package:
+        appID: log-clickhouse
+      defaultConfig:
+        clickhouse:
+          mode: single-for-lab
+          storageType: LocalVolume
+          storageSizeGiB: 30
+          storagePath: /cpaas/data/clickhouse
+    logagent:
+      package:
+        appID: log-agent
+      defaultConfig:
+        storage:
+          type: ClickHouse
+    nfs:
+      package:
+        appID: nfs
+  operators:
+    clickhouse-operator:
+      package:
+        appID: clickhouse-operator
+      installMode: upload-prerequisite
+      apply:
+        enabled: false
+      subscriptionManagedBy: logclickhouse
+
+apiAutomation:
+  run:
+    timeoutSeconds: 1800
+    waitTimeoutSeconds: 0
+    pollIntervalSeconds: 60
+  platform:
+    usernameEnv: ACP_PLATFORM_USERNAME
+    passwordEnv: ACP_PLATFORM_PASSWORD
+    tokenEnv: ACP_PLATFORM_TOKEN
+    # 生成真实 values 时应与 acCli.token.outputFile 使用同一个 runId。
+    tokenFile: global-orchestrator/state/<runId>-platform-token.env
+    tokenFileEnvName: ACP_PLATFORM_TOKEN
+    tokenGenerate:
+      enabled: false
+      idTokenEnv: ACP_PLATFORM_ID_TOKEN
+      authorizationEnv: ""
+      description: osadapt426
+      expirationSeconds: 604800
+    insecureSkipTlsVerify: true
+  test:
+    regionNameFromScenario: workload.defaultClusterName
+    caseType: "not os_independent"
+    scope:
+      - infrastructure
+      - container-platform
+    testcases: new_case/containerplatform,new_case/ait
+    pyKeyExpression: ""
+    pyIgnore: new_case/devops/new_toolchain_intergration
+    pyIgnoreGlob: ""
+    resourcePrefixTemplate: osadapt426
+    workerNum: 2
+    clearProject: false
+    extraEnvFromEnv:
+      USERNAME: ACP_PLATFORM_USERNAME
+      PASSWORD: ACP_PLATFORM_PASSWORD
+  registry:
+    source:
+      registry: mirror.invalid
+      useCredentialsIfPresent: false
+    destination:
+      namespace: automation
+      noAuth: false
+      fromGlobalSecret:
+        enabled: true
+      tlsVerify: false
+  images:
+    architecture:
+      os: linux
+      arch: amd64
+    sync:
+      enabled: true
+      remote:
+        enabled: true
+    items:
+      - name: ares
+        source: mirror.invalid/automation/ares:release-4.2
+        envName: ""
+        required: true
+      - name: qaimages-helloworld
+        source: mirror.invalid/automation/qaimages:helloworld
+        envName: IMAGE
+        required: false
+  runner:
+    docker: nerdctl
+    dockerGlobalArgs:
+      - --insecure-registry
+    remote:
+      enabled: true
+      username: root
+      port: 22
+      sshKeyFile: ~/.ssh/id_rsa
+    network: host
+    reportRoot: /ares-report
+    removeExistingContainer: false
+    registryLogin:
+      enabled: true
+    reportServer:
+      enabled: false
+      port: 8000
+      bindAddress: 127.0.0.1
+  verify:
+    requireSuccessExitCode: true
+    acceptNonZeroExitCodeWithCompleteReport: true
+    requireReport: true
+    requireAllurePassed: true
+    treatAllureFailuresAsReportResult: true
+  retry:
+    enabled: true
+    maxRounds: 3
+    usePyKeyExpression: true
+  notify:
+    enabled: true
+    wecomTokenEnv: WeChat_Robot_TOKEN

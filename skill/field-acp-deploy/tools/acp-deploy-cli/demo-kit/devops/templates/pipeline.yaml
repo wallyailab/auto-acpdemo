@@ -1,0 +1,53 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: acp-demo-delivery
+  namespace: acp-demo-workloads
+spec:
+  tasks:
+  - name: build
+    taskSpec:
+      steps:
+      - name: generate
+        image: __GLOBAL__:11443/base-images/alpine:3.23.3-alauda-202611170220
+        command:
+        - sh
+        - -ec
+        args:
+        - printf 'ACP 4.4.2' | tee $(results.version.path)
+      results:
+      - name: version
+        type: string
+  - name: verify
+    runAfter:
+    - build
+    taskSpec:
+      steps:
+      - name: verify-endpoint
+        image: __GLOBAL__:11443/base-images/alpine:3.23.3-alauda-202611170220
+        command:
+        - sh
+        - -ec
+        args:
+        - "test \"$VERSION\" = \"ACP 4.4.2\"\nwget -qO- http://nexus-nxrm-ha/repository/maven-releases/io/alauda/demo/4.4.2/demo-4.4.2-release.txt\
+          \ > /tmp/release\ntest \"$(cat /tmp/release)\" = \"$VERSION\"\necho 'Nexus\
+          \ artifact verified'\nwget -qO- http://acp-demo-web/healthz | grep -x ok\n\
+          echo 'Web check passed' \n"
+        env:
+        - name: VERSION
+          value: $(params.version)
+      params:
+      - name: version
+        type: string
+    params:
+    - name: version
+      value: $(tasks.build.results.version)
+---
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  name: acp-demo-delivery-03
+  namespace: acp-demo-workloads
+spec:
+  pipelineRef:
+    name: acp-demo-delivery

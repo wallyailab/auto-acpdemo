@@ -1,0 +1,25 @@
+# Cluster Plugin template: Alauda Container Platform NFS CSI
+# Usage: copy this object into values extensions.plugins[] for the workload/region cluster.
+# This plugin installs the nfs.csi.k8s.io CSI driver only. Configure storage.nfs in values for the NFS server/export and StorageClass preflight.
+
+name: nfs
+# version/appVersion/packagePath 由 violet ac packages/download-app 解析，不在模板写死。
+version: ""
+packagePath: ""
+package:
+  appID: nfs
+  appVersion: ""
+targetCluster: <target-cluster-name>
+moduleInfoName: <target-cluster-name>-nfs
+annotations:
+  cpaas.io/display-name: '{"en": "Alauda Container Platform NFS CSI", "zh": "Alauda Container Platform NFS CSI"}'
+  cpaas.io/module-name: nfs
+labels:
+  cpaas.io/module-catalog: storage
+  cpaas.io/product: ACP
+config: {}
+valuesOverride: {}
+push:
+  enabled: true
+wait:
+  enabled: true

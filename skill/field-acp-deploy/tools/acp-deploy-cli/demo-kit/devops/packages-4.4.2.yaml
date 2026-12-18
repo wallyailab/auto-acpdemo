@@ -1,0 +1,15 @@
+version: 4.4.2
+manifestComponents:
+- application-services-core
+- rds-operator
+- postgres-operator
+- redis-operator
+- metallb-operator
+- metallb
+- envoy-gateway-operator
+- nfs
+- gitlab-ce-operator
+- nexus-ce-operator
+- sonarqube-ce-operator
+- harbor-ce-operator
+- tektoncd-operator

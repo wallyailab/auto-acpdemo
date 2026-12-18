@@ -1,0 +1,26 @@
+name: metallb-operator
+packageName: metallb-operator
+packagePath: ''
+package:
+  appID: metallb-operator
+  appVersion: ''
+targetCluster: <target-cluster-name>
+namespace: metallb-system
+subscriptionName: metallb-operator
+channel: alpha
+installPlanApproval: Manual
+approveInstallPlan: false
+startingCSV: ''
+source: system
+sourceNamespace: cpaas-system
+targetNamespaces: ''
+createNamespace: false
+push:
+  enabled: false
+wait:
+  enabled: false
+verifyPods:
+  enabled: false
+apply:
+  enabled: false
+subscriptionManagedBy: metallb

@@ -1,0 +1,225 @@
+schemaVersion: 1
+cluster:
+  name: global
+  type: global
+  description: ACP Global deployment
+safety:
+  requireYesForMutatingSteps: true
+  requireRunningInstances: true
+  allowInstanceManagerMutation: false
+paths:
+  instanceStateFile: instance-manager/instances-state.json
+  generatedNodeInitValues: node-initializer/values/generated-<runId>.yaml
+  generatedPlatformInstallValues: platform-installer/values/generated-<runId>.yaml
+  generatedGlobalExtensionsValues: cluster-extensions/values/generated-<runId>-required-global.yaml
+  orchestratorStateFile: global-orchestrator/state/<runId>/orchestrator-state.json
+  platformAccessFile: global-orchestrator/state/<runId>-access.txt
+execution:
+  continueOnError: false
+  nodeInitTimeoutSeconds: 900
+  nodeInitTotalTimeoutSeconds: 3600
+  nodeInitSshRecoveryTimeoutSeconds: 600
+  nodeInitSshRecoveryPollIntervalSeconds: 10
+  installerDownloadTimeoutSeconds: 1800
+  repositoryListingRetries: 3
+  repositoryListingRetryIntervalSeconds: 10
+  acCliInstallTimeoutSeconds: 600
+  acLoginTimeoutSeconds: 300
+  acTokenReadTimeoutSeconds: 60
+  platformTokenTimeoutSeconds: 120
+  installerSetupTimeoutSeconds: 900
+  platformInstallTimeoutSeconds: 60
+  platformVersionTagResolveRetries: 3
+  platformVersionTagResolveRetryIntervalSeconds: 10
+  probeTimeoutSeconds: 3
+  platformInstallPollIntervalSeconds: 30
+  platformInstallProgressIntervalSeconds: 60
+  platformInstallWaitTimeoutSeconds: 0
+  platformInstallStagnantWarningSeconds: 1800
+  globalExtensionsCommandTimeoutSeconds: 600
+  globalExtensionsWaitTimeoutSeconds: 1800
+  globalExtensionsPollIntervalSeconds: 15
+  globalExtensionsTotalTimeoutSeconds: 7200
+  pollIntervalSeconds: 30
+  waitInstall: true
+ssh:
+  username: root
+  port: 22
+  keyFile: ~/.ssh/id_rsa
+  publicKeyFile: ~/.ssh/id_rsa.pub
+  password: ''
+  connectTimeout: 10
+  strictHostKeyChecking: false
+  knownHostsFile: /dev/null
+  batchMode: true
+installerHost:
+  ip: 10.0.0.10
+  endpoint: http://10.0.0.10:8080
+  downloadMode: ctyun-repository
+  downloadUrl: ''
+  ctyunRepository:
+    listingUrl: https://packages.invalid/?bucket=example-bucket&prefix=acp%2f
+    platformVersion: v4.3.1
+    arch: x86
+  packagePath: /root/installer-core-v4.3.1-x86.tar
+  extractDir: /root
+  initScriptRelativePath: installer/res/init.sh
+  initScriptPath: /root/installer/res/init.sh
+  setupDir: /root/installer
+  setupScript: setup.sh
+  violetAc:
+    install:
+      enabled: true
+      force: false
+      url: https://packages.invalid/example-bucket/violet/latest/violet_linux_amd64?download=1
+      path: /usr/bin/violet
+    ac:
+      url: https://catalog.invalid
+      accessTokenEnv: ''
+      account: ''
+      accountEnv: AC_ACCOUNT
+      usernameEnv: AC_USERNAME
+      passwordEnv: AC_PASSWORD
+      arch: x86
+      platformVersion: v4.3.1
+      downloadDirectory: /root
+      downloadCommand: download-pkg
+      runPackagesBeforeDownload: false
+      extraLoginArgs: []
+      extraDownloadArgs: []
+acCli:
+  enabled: false
+  install:
+    enabled: false
+    force: false
+    url: https://downloads.invalid/attachments/knowledge/acp_cli/ac-linux-amd64
+    path: /usr/bin/ac
+  login:
+    enabled: false
+    session: apitest
+    platformUrl: ''
+    username: admin
+    password: ""
+    usernameEnv: ''
+    passwordEnv: ''
+  token:
+    enabled: false
+    kubeconfig: /root/.kube/config
+    context: ''
+    description: acp-deploy
+    expirationYears: 10
+    insecureSkipTlsVerify: true
+    outputEnvName: ACP_PLATFORM_TOKEN
+    outputFile: global-orchestrator/state/<runId>-platform-token.env
+globalExtensions:
+  enabled: false
+  platformVersion: ''
+  platform:
+    insecureSkipTlsVerify: true
+  violet:
+    binary: /usr/bin/violet
+    install:
+      enabled: true
+      force: false
+      url: https://packages.invalid/example-bucket/violet/latest/violet_linux_amd64?download=1
+      path: /usr/bin/violet
+    ac:
+      arch: amd64
+      accountEnv: AC_ACCOUNT
+      usernameEnv: AC_USERNAME
+      passwordEnv: AC_PASSWORD
+  plugins: []
+global:
+  admin:
+    username: admin
+    password: ""
+  registry:
+    domain: ''
+    username: ''
+    password: ''
+  version:
+    registryEndpoint: ''
+    kubernetes: latest
+    cri: latest
+    latestMinWaitSeconds: 30
+    latestMaxWaitSeconds: 120
+    latestPollIntervalSeconds: 5
+    latestStableSeconds: 10
+  vip:
+    address: 10.0.0.10
+    selfVip: false
+    vrid: 137
+  console:
+    clusterHA: 10.0.0.10
+    platformDomain: 10.0.0.10
+    httpsPort: 443
+    httpPort: 0
+    alternativeHosts: []
+    publicAlternativeNames: []
+    tls:
+      certFile: ''
+      keyFile: ''
+  network:
+    cniType: ovn
+    dualStack: false
+    device: ''
+    ipv4:
+      clusterCIDR: 10.3.0.0/16
+      serviceCIDR: 10.4.0.0/16
+      joinCIDR: 100.64.0.0/16
+    ipv6:
+      clusterCIDR: fd00:10:16::/64
+      serviceCIDR: fd00:10:96::/112
+      joinCIDR: fd00:100:64::/64
+  nodes:
+    hostnameAsNodeName: false
+    isolate: false
+    controlPlanesAppDeployable: false
+    maxPods: 110
+    controlPlanes:
+    - ip: 10.0.0.10
+      role: control-plane
+      displayName: global-control-plane-1
+      publicIP: ''
+      networkDevice: ''
+      ipv6: ''
+      initialize: true
+      expected:
+        minCPU: 8
+        minRAMMiB: 16384
+  extraPlugins: {}
+nodeInit:
+  enabled: true
+  targetRoles:
+  - control-plane
+  - worker
+  init:
+    remoteInitPath: /tmp/init.sh
+    nameserver: 223.5.5.5
+    lockResolvConf: true
+    agentRequiredCommands:
+    - wget
+    - tar
+    - skopeo
+    requiredCommands:
+    - iptables
+    - tar
+    cleanupKylinRunc: true
+    growRootPartition: true
+    updateCmdline: true
+    rebootNoticeSeconds: 10
+  grub:
+    path: /etc/default/grub
+    cmdlineKey: GRUB_CMDLINE_LINUX
+    autoFixDuplicate: true
+    backupBeforeFix: true
+    backupSuffix: .bak-node-initializer
+    duplicateStrategy: remove-earlier-keep-last
+verify:
+  enabled: true
+  installerProgress: true
+  requireProgressSuccess: true
+  kubernetesChecks: true
+  consoleHttps:
+    enabled: true
+    url: https://10.0.0.10

@@ -1,0 +1,83 @@
+schemaVersion: 1
+policy:
+  name: ACP operating system compatibility
+  applyTo:
+  - built-in-scenarios
+  - custom-scenario
+  validationOrder:
+  - resolve ACP full version and major.minor series
+  - choose scenario default OS when osImage is omitted
+  - resolve image through instance-manager/image-catalog.json
+  - validate resolved osFamily, osVersion, and architecture
+  rejectBefore:
+  - profile resolution
+  - credential preflight
+  - values generation
+  - cloud resource creation
+rules:
+- id: acp-4.4-and-newer
+  versionRange:
+    minimumSeries: '4.4'
+    maximumSeriesExclusive: '4.5'
+  defaultImage: Kylin-Server_V11-x86_64
+  allowedOperatingSystems:
+  - osFamily: KylinOS
+    requiredVersion: V11
+    allowedVersionPattern: ^V11(?:$|[._ -])
+    description: 仅支持 Kylin V11，不支持 Kylin V10 或其它版本。
+  - osFamily: Ubuntu
+    requiredVersion: '22.04'
+    allowedVersionPattern: ^22\.04(?:$|[._ -])
+    requiredKernel: 5.15.0-56-generic
+    allowedKernelPattern: ^5\.15\.0-[0-9]+-generic$
+    description: ACP 4.4 官方支持 Ubuntu 22.04 LTS；文档参考内核为 5.15.0-56-generic，实际节点需使用 5.15 generic 内核并在前置检查中记录。
+  explicitlyUnsupported:
+  - Kylin V10 and non-V11 versions
+  - Ubuntu versions other than the documented Ubuntu 22.04 LTS kernel combination
+  onUnsupported: fail-with-supported-os-message
+- id: acp-4.5-and-newer
+  versionRange:
+    minimumSeries: '4.5'
+  defaultImage: Kylin-Server_V11-x86_64
+  allowedOperatingSystems:
+  - osFamily: KylinOS
+    requiredVersion: V11
+    allowedVersionPattern: ^V11(?:$|[._ -])
+    description: 仅支持 Kylin V11。
+  - osFamily: Ubuntu
+    requiredVersion: '24.04'
+    allowedVersionPattern: ^24\.04(?:$|[._ -])
+    description: ACP 4.5+ 使用 Ubuntu 24.04。
+  explicitlyUnsupported:
+  - Ubuntu 22.04 and older Ubuntu versions
+  onUnsupported: fail-with-supported-os-message
+- id: acp-before-4.4
+  versionRange:
+    maximumSeriesExclusive: '4.4'
+  defaultImage: Kylin-Server_V10_SP3_2403-x86_64
+  allowedOperatingSystems: profile-and-image-catalog
+  onUnsupported: fail-when-image-cannot-be-resolved
+scenarioDefaults:
+  quick-create-acp:
+    before4.4: Kylin-Server_V10_SP3_2403-x86_64
+    from4.4: Kylin-Server_V11-x86_64
+  quick-create-democluster:
+    "4.4": Ubuntu-Server_22.04-x86_64
+    before4.4: Kylin-Server_V10_SP3_2403-x86_64
+    from4.4: Kylin-Server_V11-x86_64
+  quick-create-global:
+    before4.4: Kylin-Server_V10_SP3_2403-x86_64
+    from4.4: Kylin-Server_V11-x86_64
+  global-ha-environment:
+    before4.4: Kylin-Server_V10_SP3_2403-x86_64
+    from4.4: Kylin-Server_V11-x86_64
+  global-ha-haproxy:
+    haproxyNode: Ubuntu-Server_22.04-x86_64
+    acpNodesBefore4.4: Kylin-Server_V10_SP3_2403-x86_64
+    acpNodesFrom4.4: Kylin-Server_V11-x86_64
+    note: HAProxy 节点不是 ACP 节点，不受 ACP 4.4+ 节点 OS 限制；Global/Workload ACP 节点必须遵守版本规则。
+  deploy-acp-with-plugins:
+    requiredInput: osImage
+    from4.4AllowedExamples:
+    - Kylin-Server_V11-x86_64
+    # Ubuntu 版本随系列变化，按上方 versionRange 选择。

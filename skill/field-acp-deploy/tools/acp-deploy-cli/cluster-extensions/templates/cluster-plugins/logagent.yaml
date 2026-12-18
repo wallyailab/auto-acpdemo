@@ -1,0 +1,13 @@
+# ACP 4.4 fresh install. Resolve logagent ModuleConfig first.
+name: logagent
+package: {appID: log-agent}
+targetCluster: <collector-cluster-name>
+moduleInfoName: <collector-cluster-name>-logagent
+labels: {cpaas.io/product: Platform-Center}
+config:
+  storage: {type: Standard}
+  crossClusterDependency: {logstorage: <storage-cluster-name>}
+  dataSource: {audit: true, event: true, kubernetes: false, platform: false, system: true, workload: true}
+  components:
+    nevermore:
+      storageSpec: {dataDir: /cpaas/data/nevermore}

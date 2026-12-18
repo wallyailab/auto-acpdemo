@@ -1,0 +1,147 @@
+schemaVersion: 1
+profile:
+  series: '4.4'
+  versionPolicy: major-minor-series
+  acpVersion: <acpVersion>
+  platformVersion: v<acpVersion>
+  description: ACP 4.4 系列版本契约；扩展按能力计划选择，完整版本由部署输入注入。
+installer:
+  downloadMode: ctyun-repository
+  archiveNameTemplate: installer-core-v<acpVersion>-x86.tar
+  packagePathTemplate: /root/installer-core-v<acpVersion>-x86.tar
+  extractDir: /root
+  setupDir: /root/installer
+  setupScript: setup.sh
+  initScriptRelativePath: installer/res/init.sh
+  bootstrap:
+    arch: amd64
+    repositoryBase: https://packages.invalid/?bucket=example-bucket
+    requiredComponents:
+    - console
+    - console-central
+    - console-marketplace
+    - application-catalog
+    - aiops-base
+    - container-platform
+    - acp-business
+    - gatewayapi-plugin
+  violetAc:
+    arch: x86
+    platformVersion: v<acpVersion>
+    downloadCommand: download-pkg
+    downloadDirectory: /root
+    runPackagesBeforeDownload: false
+  globalConfig:
+    elasticSearch:
+      runOnMaster: false
+      isUseDefault: false
+kubernetes:
+  global:
+    kubernetes: latest
+    cri: latest
+    kubernetesRepository: acp/kube-node
+    criRepository: acp/cri-containerd
+  workload:
+    kubernetes: latest
+    cri: latest
+    kubernetesRepository: acp/kube-node
+    criRepository: acp/cri-containerd
+extensions:
+  violet:
+    platformVersion: v<acpVersion>
+    arch: amd64
+    packageCommand: packages
+    downloadCommand: download-app
+    runPackagesBeforeDownload: true
+apiAutomation:
+  run:
+    timeoutSeconds: 1800
+    waitTimeoutSeconds: 0
+    pollIntervalSeconds: 60
+  platform:
+    usernameEnv: ACP_PLATFORM_USERNAME
+    passwordEnv: ACP_PLATFORM_PASSWORD
+    tokenEnv: ACP_PLATFORM_TOKEN
+    tokenFile: global-orchestrator/state/<runId>-platform-token.env
+    tokenFileEnvName: ACP_PLATFORM_TOKEN
+    tokenGenerate:
+      enabled: false
+      idTokenEnv: ACP_PLATFORM_ID_TOKEN
+      authorizationEnv: ''
+      description: osadapt440
+      expirationSeconds: 604800
+    insecureSkipTlsVerify: true
+  test:
+    regionNameFromScenario: workload.defaultClusterName
+    caseType: not os_independent
+    scope:
+    - infrastructure
+    - container-platform
+    testcases: new_case/containerplatform,new_case/ait
+    pyKeyExpression: ''
+    pyIgnore: new_case/devops/new_toolchain_intergration
+    pyIgnoreGlob: ''
+    resourcePrefixTemplate: osadapt440
+    workerNum: 2
+    clearProject: false
+    extraEnvFromEnv:
+      USERNAME: ACP_PLATFORM_USERNAME
+      PASSWORD: ACP_PLATFORM_PASSWORD
+  registry:
+    source:
+      registry: mirror.invalid
+      useCredentialsIfPresent: false
+    destination:
+      namespace: automation
+      noAuth: false
+      fromGlobalSecret:
+        enabled: true
+      tlsVerify: false
+  images:
+    architecture:
+      os: linux
+      arch: amd64
+    sync:
+      enabled: true
+      remote:
+        enabled: true
+    items:
+    - name: ares
+      source: mirror.invalid/automation/ares:release-4.2
+      envName: ''
+      required: true
+    - name: qaimages-helloworld
+      source: mirror.invalid/automation/qaimages:helloworld
+      envName: IMAGE
+      required: false
+  runner:
+    docker: nerdctl
+    dockerGlobalArgs:
+    - --insecure-registry
+    remote:
+      enabled: true
+      username: root
+      port: 22
+      sshKeyFile: ~/.ssh/id_rsa
+    network: host
+    reportRoot: /ares-report
+    removeExistingContainer: false
+    registryLogin:
+      enabled: true
+    reportServer:
+      enabled: false
+      port: 8000
+      bindAddress: 127.0.0.1
+  verify:
+    requireSuccessExitCode: true
+    acceptNonZeroExitCodeWithCompleteReport: true
+    requireReport: true
+    requireAllurePassed: true
+    treatAllureFailuresAsReportResult: true
+  retry:
+    enabled: true
+    maxRounds: 3
+    usePyKeyExpression: true
+  notify:
+    enabled: true
+    wecomTokenEnv: WeChat_Robot_TOKEN

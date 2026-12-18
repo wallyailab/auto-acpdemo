@@ -1,0 +1,57 @@
+# Cluster Plugin template: Alauda Container Platform Monitoring for VictoriaMetrics
+# Source: ACP 4.3 Observability -> Monitoring -> Installation -> VictoriaMetrics YAML install.
+# Usage: copy this object into values extensions.plugins[] once per target cluster.
+# version/appVersion/packagePath 由 violet ac packages/download-app 解析，不在模板写死。
+# Do not add components.nodeSelector/tolerations by default; ACP 4.3.1 + v4.3.4 rendered duplicate kubernetes.io/os keys during testing.
+
+name: victoriametrics
+version: ""
+packagePath: ""
+package:
+  appID: victoriametrics
+  appVersion: ""
+targetCluster: <target-cluster-name>
+moduleInfoName: <target-cluster-name>-victoriametrics
+config:
+  storage:
+    type: LocalVolume
+    capacity: 30
+    nodes:
+      - <storage-node-ip>
+    path: /cpaas/monitoring
+    storageClass: ""
+    pvSelectorK: ""
+    pvSelectorV: ""
+  replicas: 1
+  agentOnly: false
+  agentReplicas: 1
+  crossClusterDependency:
+    victoriametrics: ""
+  components:
+    nodeExporter:
+      port: 9100
+      resources: null
+    vmstorage:
+      retention: 7
+      resources: null
+    kubeStateExporter:
+      resources: null
+    vmalert:
+      resources: null
+    prometheusAdapter:
+      resources: null
+    vmagent:
+      scrapeInterval: 60
+      scrapeTimeout: 45
+      resources: null
+    vminsert:
+      resources: null
+    alertmanager:
+      resources: null
+    vmselect:
+      resources: null
+  size: Small
+push:
+  enabled: true
+wait:
+  enabled: true

@@ -1,0 +1,67 @@
+acpVersion: 4.4.2
+schemaVersion: 1
+run:
+  name: application-services-core-__RUN__
+  timeoutSeconds: 1200
+  waitTimeoutSeconds: 900
+  pollIntervalSeconds: 15
+  pushConcurrency: 1
+  applyConcurrency: 1
+global:
+  clusterName: global
+  backend: kubectl
+  applyMode: ssh
+  kubectl: kubectl
+  kubeconfig: /root/.kube/config
+  host:
+    ip: __GLOBAL__
+    username: root
+    port: 22
+    keyFile: ~/.ssh/id_rsa
+platform:
+  url: https://__GLOBAL__
+  usernameEnv: ACP_PLATFORM_USERNAME
+  passwordEnv: ACP_PLATFORM_PASSWORD
+  insecureSkipTlsVerify: true
+registry:
+  address: __GLOBAL__:11443
+  usernameEnv: ACP_REGISTRY_USERNAME
+  passwordEnv: ACP_REGISTRY_PASSWORD
+violet:
+  runMode: global-ssh
+  binary: /usr/bin/violet
+  workingDirectory: /root/acp-extensions
+  install:
+    enabled: true
+    url: https://packages.invalid/example-bucket/violet/latest/violet_linux_amd64?download=1
+    path: /usr/bin/violet
+    force: false
+  extraArgs: []
+  ac:
+    enabled: false
+targetClusters: []
+storage:
+  nfs:
+    enabled: false
+extensions:
+  operators: []
+  plugins:
+  - name: application-services-core
+    version: ''
+    targetCluster: global
+    moduleInfoName: global-application-services-core
+    package:
+      appID: application-services-core
+    labels:
+      cpaas.io/product: Platform-Center
+    config: {}
+    push:
+      enabled: true
+    wait:
+      enabled: true
+verify:
+  requireReady: true
+output:
+  manifestFile: __OUT__/application-services-core.manifest.yaml
+  redactedManifestFile: __OUT__/application-services-core.redacted.yaml
+  stateFile: __OUT__/application-services-core.state.json

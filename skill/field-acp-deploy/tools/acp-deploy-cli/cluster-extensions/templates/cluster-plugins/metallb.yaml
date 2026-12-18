@@ -1,0 +1,11 @@
+name: metallb
+version: ""
+packagePath: ""
+package: {appID: metallb, appVersion: ""}
+targetCluster: <target-cluster-name>
+moduleInfoName: <target-cluster-name>-metallb
+annotations: {cpaas.io/module-name: metallb}
+config: {}
+valuesOverride: {}
+push: {enabled: false}
+wait: {enabled: true}

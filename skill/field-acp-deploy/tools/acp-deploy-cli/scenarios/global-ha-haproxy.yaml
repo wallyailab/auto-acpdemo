@@ -1,0 +1,364 @@
+schemaVersion: 1
+workflowKind: scenario-workflow
+scenario:
+  key: global-ha-haproxy
+  name: global高可用环境（单 HAProxy）
+  description: 使用两台固定规格的 Ubuntu HAProxy 节点分别代理 Global 和业务集群 TCP 流量；不使用天翼云普通私网 IP 伪装漂移
+    VIP。两台 HAProxy 各自是单点，不等同于 HAProxy 高可用集群。同时创建三 master + 三 worker 的业务集群。
+shortPrompt:
+  routing: explicit-key-only
+  patterns:
+  - 使用内置场景 global-ha-haproxy：ACP <acpVersion>
+  - 场景 global-ha-haproxy：ACP <acpVersion>
+  requiredInputs:
+  - acpVersion
+  optionalInputs:
+  - acpOsImage
+  - haproxyOsImage
+  - installerDownload
+  - cloudRegion
+  - availabilityZone
+  - haproxyInstanceIP
+  - configOutput
+  defaults:
+    acpOsImageFromPolicy: scenarios/os-compatibility.yaml#scenarioDefaults.global-ha-haproxy
+    haproxyOsImage: Ubuntu-Server_22.04-x86_64
+    haproxyFlavorName: s2.large.2
+    haproxyCPU: 2
+    haproxyMemoryGiB: 4
+    haproxySystemDiskGiB: 40
+    haproxyInstallCommand: apt-get update && apt-get install -y haproxy
+  doNotAskDefaults:
+  - HAProxy flavor and resource spec
+  - HAProxy Ubuntu default image
+  - Global listener address derived from the created HAProxy instance
+  - Global backend IPs derived from the three created control-plane instances
+  - Global worker topology and IPs derived from the created worker instances
+  - Global listener ports 443, 6443, 11443
+  - Workload listener ports 6443, 11780, 11781
+  - any HAProxy port number
+  - Workload listener address derived from the dedicated Workload HAProxy instance
+  - Workload backend IPs derived from the three created Workload control-plane instances
+  - Workload topology and resource spec
+  - TCP passthrough mode
+  - single HAProxy topology
+  - HAProxy package installation method apt
+  askOnlyWhen:
+  - ACP major.minor series profile does not exist
+  - runtime cannot derive a bindable Global listener address from the created HAProxy
+    instance
+  - runtime cannot derive the dedicated Workload HAProxy listener address, or cannot
+    derive the three Workload control-plane backend IPs
+  - HAProxy or ACP node image cannot be resolved by imageID, imageName, or image-catalog
+    aliases
+  - ACP 4.4 node OS is not Kylin V11 or Ubuntu 22.04 LTS with kernel 5.15.0-56-generic
+  - CTYUN_RELAY_AK or CTYUN_RELAY_SK is missing before creating cloud hosts
+  - SSH key is missing
+  - user requests resource release or deletion
+requiredFiles:
+  scenario: tools/acp-deploy-cli/scenarios/global-ha-haproxy.yaml
+  profileTemplate: tools/acp-deploy-cli/profiles/acp/<acpSeries>.yaml
+  profileSeriesFrom: acpVersion major.minor
+  imageCatalog: tools/acp-deploy-cli/instance-manager/image-catalog.json
+  osCompatibility: tools/acp-deploy-cli/scenarios/os-compatibility.yaml
+  haproxyTemplate: tools/acp-deploy-cli/haproxy/templates/haproxy.cfg.template
+  haproxyValuesTemplate: tools/acp-deploy-cli/haproxy/values/haproxy-values.template.yaml
+execution:
+  mode: haproxy-assisted
+  autoYesWhenInputsComplete: true
+  resourceBudget:
+    maxCpu: 48
+    maxMemoryGiB: 96
+    maxDiskGiB: 600
+  valuesNaming:
+    runIdFormat: <slug>-<YYYYMMDD-HHMMSS>-<4hex>
+    haproxyValues: haproxy/values/values-<runId>.yaml
+    haproxyConfig: haproxy/output/<runId>/haproxy.cfg
+    requireExplicitValuesArg: true
+  phaseOrder:
+  - credential-preflight
+  - resolve-image
+  - create-haproxy-instance
+  - create-global-instances
+  - create-workload-instances
+  - collect-global-network
+  - collect-workload-network
+  - render-haproxy-config
+  - install-haproxy
+  - render-global-values
+  - deploy-global
+  - render-workload-values
+  - create-workload-cluster
+  - collect-summary
+  skippedPhases:
+  - create-vip-instance
+  - configure-keepalived
+  toolCommands:
+    credential-preflight:
+      description: 检查 CTYUN_RELAY_AK/CTYUN_RELAY_SK、SSH key 和 HAProxy 节点访问条件。
+    resolve-image:
+      description: HAProxy 节点默认 Ubuntu 22.04；ACP 节点按版本策略选择镜像，4.4+ 默认 Kylin V11 且仅支持
+        Kylin V11 或 Ubuntu 22.04 LTS（内核 5.15.0-56-generic）。两类镜像分别通过 image catalog 解析。
+    create-haproxy-instance:
+      command: python3 instance-manager/ctyun_instance_manager.py create
+    render-haproxy-config:
+      command: python3 haproxy/render_haproxy_config.py render --values haproxy/values/values-<runId>.yaml
+        --output haproxy/output/<runId>/haproxy.cfg --check
+    install-haproxy:
+      command: apt-get update && apt-get install -y haproxy
+      description: 上传已校验配置，在 HAProxy 节点安装软件，远端再次执行 haproxy -c -f，备份旧配置后重启并检查服务；校验失败不得替换旧配置。
+    render-global-values:
+      description: 从本次创建的 HAProxy 实例主网卡读取实际私网 IP 作为 Global 监听地址，从三台新建 Global control-plane
+        读取后端 IP，并从两台 Global worker 读取节点 IP；固定配置 443/6443/11443。global.vip.address、global.console.clusterHA
+        和 platformDomain 使用同一 HAProxy 主网卡地址，不要求用户提供监听地址、后端 IP 或端口。
+    create-workload-instances:
+      command: 按 workload-control-plane 和 workload-worker 两个 instance group 分别执行 create；每台传入对应
+        flavor/count、--boot-disk-size 50、--data-disk-size 50、--data-disk-type SATA、--per-instance、--no-notify
+    render-workload-values:
+      description: Workload 入口使用单独创建的 HAProxy 实例地址，固定 6443/11780/11781，后端为三台新建 Workload
+        control-plane；不询问端口、监听地址或后端 IP。Global 与 Workload 各用一台 HAProxy，6443 不会绑在同一地址。
+    create-workload-cluster:
+      command: python3 workload-cluster/workload_cluster.py --values workload-cluster/values/values-<workloadClusterName>-<runId>.yaml
+        --step all --yes
+cloudInstances:
+  ssh:
+    username: root
+    port: 22
+    keyFile: ~/.ssh/id_rsa
+    publicKeyFile: ~/.ssh/id_rsa.pub
+  images:
+    haproxy:
+      valueFromInput: haproxyOsImage
+      defaultValue: Ubuntu-Server_22.04-x86_64
+      defaultImageType: 1
+      exemptFromAcpNodeCompatibility: true
+    acpNodes:
+      valueFromInput: acpOsImage
+      defaultValueFromPolicy: scenarios/os-compatibility.yaml#scenarioDefaults.global-ha-haproxy
+      compatibilityPolicy: scenarios/os-compatibility.yaml
+      defaultImageType: 1
+    resolvePolicy: catalog-first-public-fallback
+    allowOverride: true
+    resolveBy:
+    - imageID
+    - imageName
+    - alias
+    - publicImageNameAsID
+  groups:
+  - key: haproxy
+    role: load-balancer
+    count: 1
+    namePrefix: acp-haproxy-global
+    flavorName: s2.large.2
+    resources:
+      cpu: 2
+      memoryGiB: 4
+    systemDisk:
+      sizeGiB: 40
+    attachDataDisks: []
+  - key: workload-haproxy
+    role: load-balancer
+    count: 1
+    namePrefix: acp-haproxy-workload
+    flavorName: s2.large.2
+    resources:
+      cpu: 2
+      memoryGiB: 4
+    systemDisk:
+      sizeGiB: 40
+    attachDataDisks: []
+  - key: global-control-plane
+    role: global-control-plane
+    count: 3
+    namePrefix: global-master
+    flavorName: s2.2xlarge.2
+    resources:
+      cpu: 8
+      memoryGiB: 16
+    systemDisk:
+      sizeGiB: 50
+    attachDataDisks:
+    - sizeGiB: 50
+      type: SATA
+  - key: global-worker
+    role: global-worker
+    count: 2
+    namePrefix: global-worker
+    flavorName: s2.2xlarge.2
+    resources:
+      cpu: 8
+      memoryGiB: 16
+    systemDisk:
+      sizeGiB: 50
+    attachDataDisks:
+    - sizeGiB: 50
+      type: SATA
+  - key: workload-control-plane
+    role: workload-control-plane
+    count: 3
+    namePrefix: workload-master
+    flavorName: s2.2xlarge.2
+    resources:
+      cpu: 8
+      memoryGiB: 16
+    systemDisk:
+      sizeGiB: 50
+    attachDataDisks:
+    - sizeGiB: 50
+      type: SATA
+  - key: workload-worker
+    role: workload-worker
+    count: 3
+    namePrefix: workload-worker
+    flavorName: s2.2xlarge.2
+    resources:
+      cpu: 8
+      memoryGiB: 16
+    systemDisk:
+      sizeGiB: 50
+    attachDataDisks:
+    - sizeGiB: 50
+      type: SATA
+haproxy:
+  enabled: true
+  mode: dedicated-per-cluster
+  instanceGroup: haproxy
+  workloadInstanceGroup: workload-haproxy
+  install:
+    package: haproxy
+    method: apt
+    command: apt-get update && apt-get install -y haproxy
+  config:
+    template: haproxy/templates/haproxy.cfg.template
+    valuesTemplate: haproxy/values/haproxy-values.template.yaml
+    renderer: haproxy/render_haproxy_config.py
+    outputTemplate: haproxy/output/<runId>/haproxy.cfg
+    protocol: tcp
+    reloadCommand: systemctl reload haproxy
+    syntaxCheckCommand: haproxy -c -f /etc/haproxy/haproxy.cfg
+  listeners:
+    global:
+      addressFromInstanceGroup: haproxy
+      ports:
+      - 443
+      - 6443
+      - 11443
+    workload:
+      enabled: true
+      addressFromInstanceGroup: workload-haproxy
+      ports:
+      - 6443
+      - 11780
+      - 11781
+  backends:
+    global:
+      controlPlanesFromInstanceGroup: global-control-plane
+      ports:
+      - 443
+      - 6443
+      - 11443
+    workload:
+      enabled: true
+      controlPlanesFromInstanceGroup: workload-control-plane
+      service11780FromInstanceGroup: workload-control-plane
+      service11781FromInstanceGroup: workload-control-plane
+      ports:
+      - 6443
+      - 11780
+      - 11781
+  requirements:
+    fixedPorts: true
+    askUserForPorts: false
+    globalAddressAndBackendsFromCreatedInstances: true
+    workloadAddressAndBackendsFromCreatedInstances: true
+    distinct6443ListenAddressesWhenWorkloadEnabled: true
+    requireConfirmed11780BackendsWhenWorkloadEnabled: true
+    requireConfirmed11781BackendsWhenWorkloadEnabled: true
+    noOrdinaryPrivateIPAsVip: true
+    singlePointOfFailure: true
+global:
+  clusterName: global
+  endpointFromInstanceGroup: haproxy
+  controlPlanes:
+    fromInstanceGroup: global-control-plane
+  workers:
+    fromInstanceGroup: global-worker
+  vip:
+    addressFromInstanceGroup: haproxy
+    selfVip: false
+    externalProxy: true
+    requireReachable: true
+    requireHighAvailability: false
+  console:
+    clusterHAFromInstanceGroup: haproxy
+    platformDomainFromInstanceGroup: haproxy
+    httpsPort: 443
+    httpPort: 0
+  nodes:
+    controlPlanesAppDeployable: true
+  installer:
+    downloadMode: ctyun-repository
+    downloadFromInput: installerDownload
+    downloadFromInputBehavior: optional-url-override
+    packagePathTemplate: /root/installer-core-v<acpVersion>-x86.tar
+    extractDir: /root
+    setupDir: /root/installer
+    setupScript: setup.sh
+  acCli:
+    installAfterInstallerDownload: true
+    loginAfterGlobalInstall: true
+    session: apitest
+    tokenOutputFile: global-orchestrator/state/<runId>-platform-token.env
+    tokenExpirationYears: 10
+    enabled: false
+  network:
+    cniType: ovn
+    dualStack: false
+    ipv4:
+      clusterCIDR: 10.3.0.0/16
+      serviceCIDR: 10.4.0.0/16
+      joinCIDR: 100.64.0.0/16
+workload:
+  enabled: true
+  version:
+    policy: same-as-global
+    source: kubernetes.global
+  defaultClusterName: workload-1
+  accessBackend: kubectl
+  acSession: apitest
+  acCluster: global
+  controlPlanes:
+    fromInstanceGroup: workload-control-plane
+  workers:
+    fromInstanceGroup: workload-worker
+  apiServer:
+    endpointFromInstanceGroup: workload-haproxy
+    ha:
+      provider: haproxy
+      external: true
+    keepalived:
+      enabled: false
+      defaultVridStart: 0
+      type: external
+  registry:
+    fromGlobalSecret:
+      enabled: true
+  network:
+    type: kube-ovn
+    transmitType: overlay
+    stack: Ipv4
+    podCIDR: 10.5.0.0/16
+    serviceCIDR: 10.6.0.0/16
+    joinCIDR: 100.65.0.0/16
+    dnsDomain: cluster.local
+    device: ''
+  fixedPorts:
+    apiServer: 6443
+    service11780: 11780
+    service11781: 11781
+nfs:
+  enabled: false
+extensions:
+  enabled: false
+  targetClusters: []
+  features: []

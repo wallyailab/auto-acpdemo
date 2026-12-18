@@ -1,0 +1,23 @@
+# Cluster Plugin template: Alauda Container Platform Log Essentials
+# Source: Logging Service 4.3 install_log ModuleInfo example and log-api package plugin-config.yaml.
+# Usage: copy this object into values extensions.plugins[]. version/appVersion/packagePath 由 violet ac packages/download-app 解析。
+
+name: log-api
+version: ""
+packagePath: ""
+package:
+  appID: log-api
+  appVersion: ""
+targetCluster: global
+moduleInfoName: global-log-api
+annotations:
+  cpaas.io/display-name: log-api
+  cpaas.io/module-name: '{"en": "Alauda Container Platform Log Essentials", "zh": "Alauda Container Platform Log Essentials"}'
+labels:
+  cpaas.io/product: Platform-Center
+config: {}
+valuesOverride: {}
+push:
+  enabled: true
+wait:
+  enabled: true

@@ -1,0 +1,106 @@
+schemaVersion: 1
+
+# 真实执行时复制为 workload-cluster/values/values-<workload-name>-<runId>.yaml。
+# output.* 路径也建议带同一个 runId，避免多次执行互相覆盖。
+
+cluster:
+  name: workload-1
+  displayName: workload-1
+  namespace: cpaas-system
+
+global:
+  # kubectl 为默认 backend；已完成 ac login 后可改为 ac，不再需要业务集群 kubeconfig。
+  backend: kubectl
+  applyMode: ssh
+  kubectl: kubectl
+  kubeconfig: /root/.kube/config
+  ac:
+    binary: /usr/bin/ac
+    session: apitest
+    cluster: global
+    syncAfterReady: true
+  host:
+    ip: 10.0.0.10
+    username: root
+    port: 22
+    keyFile: ~/.ssh/id_rsa
+
+registry:
+  address: 10.0.0.10:11443
+  # 推荐从当前 Global 的唯一 registry-admin Secret 实时读取，避免多套 ACP 复用错误凭据。
+  fromGlobalSecret:
+    enabled: true
+    namespace: cpaas-system
+    name: registry-admin
+    usernameKey: username
+    passwordKey: password
+  # 仅作为离线 render 或无法访问 Global 时的显式兜底。
+  username: ""
+  password: ""
+
+version:
+  # 与 Global 保持相同的动态版本策略；场景/profile 不写死具体版本。
+  kubernetes: latest
+  cri: latest
+
+network:
+  type: kube-ovn
+  transmitType: overlay
+  stack: Ipv4
+  podCIDR: 10.5.0.0/16
+  serviceCIDR: 10.6.0.0/16
+  joinCIDR: 100.65.0.0/16
+  dnsDomain: cluster.local
+  device: "" # 默认留空，使用节点默认路由网卡；只有明确指定时才填写具体网卡
+  maxPods: 110
+  hostnameAsNodeName: false
+  kubeProxy:
+    ipvs: true
+
+apiServer:
+  endpoint: 10.0.0.100
+  port: 6443
+  keepalived:
+    enabled: true
+    vip: 10.0.0.100
+    vport: 6443
+    vrid: 136
+    type: internal
+
+ssh:
+  username: root
+  port: 22
+  keyFile: ~/.ssh/id_rsa
+  password: ""
+  connectTimeout: 10
+  strictHostKeyChecking: no
+  knownHostsFile: /dev/null
+  batchMode: true
+
+nodePreflight:
+  # apply 前会通过 SSH 在所有业务集群节点检查/安装这些命令；tar 缺失会导致后台安装包解析一直等待。
+  enabled: true
+  requiredCommands:
+    - iptables
+    - tar
+
+nodes:
+  controlPlanes:
+    - ip: 10.0.0.21
+      port: 22
+    - ip: 10.0.0.22
+      port: 22
+    - ip: 10.0.0.23
+      port: 22
+  workers:
+    - ip: 10.0.0.24
+      port: 22
+
+verify:
+  requireReady: true
+
+output:
+  # 真实执行建议：workload-cluster/output/<runId>-manifest.yaml
+  manifestFile: workload-cluster/output/workload-1-manifest.yaml
+  # 真实执行建议：workload-cluster/output/<runId>-manifest.redacted.yaml
+  redactedManifestFile: workload-cluster/output/workload-1-manifest.redacted.yaml

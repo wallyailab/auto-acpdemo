@@ -1,0 +1,8 @@
+apiVersion: auth.alauda.io/v1
+kind: Project
+metadata:
+  name: acp-demo-project
+spec:
+  clusters:
+  - name: workload-1
+    quota: {}

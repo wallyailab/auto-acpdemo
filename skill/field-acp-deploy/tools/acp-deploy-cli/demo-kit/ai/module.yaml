@@ -1,0 +1,18 @@
+key: ai
+name: AI
+demos:
+- key: model-service
+  name: 模型服务
+  selection: 0
+  dependencies:
+  - container-platform
+  - loadbalancer
+  includes:
+  - Deployment
+  - Service
+  - external route
+  acceptance: endpoint returns health response
+  execution:
+    skill: field-acp-deploy
+    status: planned
+status: planned

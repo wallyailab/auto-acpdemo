@@ -1,0 +1,52 @@
+acp:
+  endpoint: https://__GLOBAL__
+  cluster: workload-1
+  project: acp-demo-project
+  namespace: acp-demo-workloads
+  verify_ssl: false
+  kube_api_prefix: /kubernetes
+  auth:
+    mode: oidc
+    connector: local
+    dex_api_prefix: /dex/api/v1
+    pubkey_path: /dex/pubkey
+registry:
+  endpoint: https://__GLOBAL__:11443
+  web_runtime: busybox-httpd
+  image_pull_secret: ''
+  images:
+    web: __GLOBAL__:11443/base-images/alpine:3.23.3-alauda-202611170220
+    config_secret: __GLOBAL__:11443/base-images/alpine:3.23.3-alauda-202611170220
+    worker: __GLOBAL__:11443/base-images/alpine:3.23.3-alauda-202611170220
+    stateful: __GLOBAL__:11443/base-images/alpine:3.23.3-alauda-202611170220
+exposure:
+  mode: nodeport
+  node_address: __A__
+  scheme: http
+defaults:
+  storage_class: acp-demo-nfs
+  storage_size: 256Mi
+  cpu_request: 10m
+  cpu_limit: 200m
+  memory_request: 32Mi
+  memory_limit: 128Mi
+  timeout_seconds: 240
+demos:
+  selected:
+  - web-basic
+  - config-secret
+  - release-rollback
+  - stateful-storage
+  - jobs
+  - hpa
+  - rbac
+  - network-policy
+  - observability
+  web_basic:
+    enabled: true
+    replicas: 1
+  hpa:
+    enabled: true
+    min_replicas: 1
+    max_replicas: 2
+    cpu_target: 70

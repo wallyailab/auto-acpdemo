@@ -1,0 +1,11 @@
+name: prometheus
+package: {appID: prometheus}
+targetCluster: <target-cluster-name>
+moduleInfoName: <target-cluster-name>-prometheus
+config:
+  replicas: 1
+  storage:
+    type: LocalVolume
+    capacity: 40
+    nodes: [<storage-node-ip>]
+    path: /cpaas/monitoring

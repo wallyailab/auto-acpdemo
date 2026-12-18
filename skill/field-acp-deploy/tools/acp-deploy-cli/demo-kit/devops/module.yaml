@@ -1,0 +1,18 @@
+key: devops
+name: DevOps
+status: available
+demos:
+- key: delivery-live
+  name: 端到端流水线
+  dependencies:
+  - container-platform
+  includes:
+  - GitLab
+  - SonarQube
+  - Nexus
+  - Harbor
+  - Tekton
+  acceptance: commit, quality gate, artifact, image and live version
+  execution:
+    workflow: delivery-live
+    status: implemented

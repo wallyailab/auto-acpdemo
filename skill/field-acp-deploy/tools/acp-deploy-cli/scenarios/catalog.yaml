@@ -1,0 +1,255 @@
+schemaVersion: 1
+routing:
+  requireExplicitScenarioKey: false
+  defaultScenarioKey: quick-create-democluster
+  acceptedPrefixes:
+  - 使用内置场景 <scenarioKey>：
+  - 场景 <scenarioKey>：
+  - 使用自定义场景：
+  selectionBeforeProfile: true
+  onAmbiguousScenario:
+    action: return-catalog-and-stop
+    askDeploymentParameters: false
+    message: 请根据部署目标选择场景。每项均包含用途和可直接复制的触发格式；如均不适用，请使用自定义场景。
+  afterScenarioSelected:
+    collectMissingRequiredInputsOnce: true
+    applyScenarioDefaultsWithoutAsking: true
+    resolveProfileAfterInputs: true
+  profilePolicy:
+    selectsScenario: false
+    pathTemplate: tools/acp-deploy-cli/profiles/acp/<acpSeries>.yaml
+    seriesFrom: acpVersion major.minor
+    preserveFullVersion: true
+osCompatibility:
+  policyFile: tools/acp-deploy-cli/scenarios/os-compatibility.yaml
+  validateAfterScenarioInputs: true
+  validateBeforeProfileAndCredentials: true
+  rejectUnsupportedCombination: true
+resourceQuota:
+  maxCpu: 48
+  maxMemoryGiB: 96
+  maxDiskGiB: 600
+  diskAccounting: system disks plus all data disks
+  enforceForBuiltInScenarios: true
+  rejectOverQuotaCustomScenario: true
+builtInScenarios:
+- key: quick-create-democluster
+  name: 默认 ACP Demo 集群
+  canonicalTrigger: 使用内置场景 quick-create-democluster：ACP <完整版本>
+  copyExample: 创建 ACP 4.4.2 集群
+  requiredInputs:
+  - acpVersion
+  summary: Global 一主四工作节点，ACP 4.5 起独立部署 Registry。
+  defaultImages:
+    acpBefore4.4: Kylin-Server_V10_SP3_2403-x86_64
+    acpFrom4.4: Kylin-Server_V11-x86_64
+  machinePlan:
+  - role: global-master
+    count: 1
+    spec: 12C24G
+    flavor: c7.3xlarge.2
+    systemDiskGiB: 50
+    dataDiskGiB:
+      before4.5: 70
+      from4.5: 50
+  - role: global-worker
+    count: 4
+    spec: 8C16G
+    flavor: s2.2xlarge.2
+    systemDiskGiB: 50
+    dataDiskGiB:
+      before4.5: 70
+      from4.5: 50
+  - role: global-registry
+    count: 1
+    spec: 4C8G
+    flavor: s2.xlarge.2
+    systemDiskGiB: 50
+    dataDiskGiB:
+      from4.5: 50
+    fromSeries: '4.5'
+  includes:
+  - Global
+  - Console
+  excludes:
+  - Workload
+  - HA
+- key: quick-create-global
+  name: 快速创建 Global-only 环境
+  canonicalTrigger: 使用内置场景 quick-create-global：ACP <完整版本>
+  copyExample: 使用内置场景 quick-create-global：ACP 4.4.1
+  requiredInputs:
+  - acpVersion
+  summary: 单 control-plane Global，用最少机器部署 installer、Global 和 Console。
+  defaultImages:
+    acpBefore4.4: Kylin-Server_V10_SP3_2403-x86_64
+    acpFrom4.4: Kylin-Server_V11-x86_64
+  machinePlan:
+  - role: Global control-plane
+    count: 1
+    spec: 16C32G
+    flavor: s2.4xlarge.2
+    systemDiskGiB: 50
+    dataDisks: []
+  includes:
+  - Global 安装与 Console
+  excludes:
+  - Workload
+  - NFS 和普通可选插件
+  - 高可用
+- key: quick-create-acp
+  name: 快速创建 Global + Workload 测试环境
+  canonicalTrigger: 使用内置场景 quick-create-acp：ACP <完整版本>
+  copyExample: 使用内置场景 quick-create-acp：ACP 4.4.1
+  requiredInputs:
+  - acpVersion
+  summary: 单 master Global、单 master + 3 worker Workload 的平台基础环境；默认 OS 按 ACP 版本策略选择。
+  defaultImages:
+    acpBefore4.4: Kylin-Server_V10_SP3_2403-x86_64
+    acpFrom4.4: Kylin-Server_V11-x86_64
+  machinePlan:
+  - role: Global control-plane
+    count: 1
+    spec: 16C32G
+    flavor: s2.4xlarge.2
+    systemDiskGiB: 50
+    dataDisks: []
+  - role: Workload control-plane
+    count: 1
+    spec: 8C16G
+    flavor: s2.2xlarge.2
+    systemDiskGiB: 50
+    dataDisks:
+    - 50G SATA
+  - role: Workload worker
+    count: 3
+    spec: 8C16G
+    flavor: s2.2xlarge.2
+    systemDiskGiB: 50
+    dataDisks:
+    - 50G SATA
+  includes:
+  - Global 安装与 Console
+  - Workload 集群
+  excludes:
+  - NFS
+  - 普通可选插件
+- key: global-ha-haproxy
+  exceedsPersonalQuota: true
+  name: 三节点 Global + 单 HAProxy 入口
+  canonicalTrigger: 使用内置场景 global-ha-haproxy：ACP <完整版本>
+  copyExample: 使用内置场景 global-ha-haproxy：ACP 4.4.1
+  requiredInputs:
+  - acpVersion
+  summary: 自动创建 Global 和 Workload 各 1 台 HAProxy、3 台 Global control-plane、2 台 Global
+    worker，以及 3 台 Workload control-plane 和 3 台 Workload worker；Global 固定端口 443/6443/11443，Workload
+    固定端口 6443/11780/11781。两台 HAProxy 各自是单点，6443 不绑同一地址。
+  defaultImages:
+    haproxy: Ubuntu-Server_22.04-x86_64
+    acpBefore4.4: Kylin-Server_V10_SP3_2403-x86_64
+    acpFrom4.4: Kylin-Server_V11-x86_64
+  machinePlan:
+  - role: Global HAProxy
+    count: 1
+    spec: 2C4G
+    flavor: s2.large.2
+    systemDiskGiB: 40
+    dataDisks: []
+  - role: Workload HAProxy
+    count: 1
+    spec: 2C4G
+    flavor: s2.large.2
+    systemDiskGiB: 40
+    dataDisks: []
+  - role: Global control-plane
+    count: 3
+    spec: 8C16G
+    flavor: s2.2xlarge.2
+    systemDiskGiB: 50
+    dataDisks:
+    - 50G SATA
+  - role: Global worker
+    count: 2
+    spec: 8C16G
+    flavor: s2.2xlarge.2
+    systemDiskGiB: 50
+    dataDisks:
+    - 50G SATA
+  - role: Workload control-plane
+    count: 3
+    spec: 8C16G
+    flavor: s2.2xlarge.2
+    systemDiskGiB: 50
+    dataDisks:
+    - 50G SATA
+  - role: Workload worker
+    count: 3
+    spec: 8C16G
+    flavor: s2.2xlarge.2
+    systemDiskGiB: 50
+    dataDisks:
+    - 50G SATA
+  includes:
+  - 三节点 Global control-plane
+  - 两节点 Global worker
+  - 三节点 Workload control-plane
+  - 三节点 Workload worker
+  - Global 与 Workload 各一台 HAProxy TCP 入口
+  - 自动配置 Global 443/6443/11443 和 Workload 6443/11780/11781
+  excludes:
+  - HAProxy 自身高可用
+  - NFS 和普通可选插件
+  fixedBehavior:
+    globalPorts:
+    - 443
+    - 6443
+    - 11443
+    workloadPorts:
+    - 6443
+    - 11780
+    - 11781
+    askUserForPorts: false
+    workloadProxyEnabledByDefault: true
+    workloadProxyDeferredUntilWorkloadCreation: false
+hiddenScenarios:
+- key: global-ha-environment
+  visibility: hidden
+  acceptExplicitKey: true
+  name: Global + Workload 双自建 VIP 高可用环境
+  canonicalTrigger: 使用内置场景 global-ha-environment：ACP <完整版本>，Global VIP <globalVip>，Workload
+    VIP <workloadVip>
+  requiredInputs:
+  - acpVersion
+  - globalVip
+  - workloadVip
+  summary: 兼容已有精准 key；Global 和 Workload 各使用三台 control-plane 和独立自建 VIP，不在默认场景菜单中展示。
+  scenarioFile: tools/acp-deploy-cli/scenarios/global-ha-environment.yaml
+- key: deploy-acp-with-plugins
+  visibility: hidden
+  acceptExplicitKey: true
+  name: 部署 ACP 环境和常用插件
+  canonicalTrigger: 使用内置场景 deploy-acp-with-plugins：ACP <完整版本>，OS <镜像名称或ID>
+  requiredInputs:
+  - acpVersion
+  - osImage
+  summary: 兼容已有精准 key；部署 Global、Workload、NFS、监控和日志插件，不在默认场景菜单中展示。
+  scenarioFile: tools/acp-deploy-cli/scenarios/deploy-acp-with-plugins.yaml
+customScenario:
+  key: custom
+  canonicalTrigger: 使用自定义场景：ACP <完整版本>；OS <镜像名称或ID>；Global <拓扑和规格>；Workload <拓扑和规格或无>；入口
+    <VIP/代理/master IP>；插件 <功能列表或无>
+  requiredIntentGroups:
+  - acpVersion
+  - osImage
+  - globalTopologyAndResources
+  - workloadIntentAndTopology
+  - endpointStrategy
+  - extensionsIntent
+  example: 使用自定义场景：ACP 4.3.12；OS Kylin-Server_V10_SP3_2403-x86_64；Global 1 control-plane
+    16C32G/100G、无 worker；Workload 无；入口使用 Global master IP；插件 无
+  copyExample: 使用自定义场景：ACP 4.3.12；OS Kylin-Server_V10_SP3_2403-x86_64；Global 1 control-plane
+    16C32G/100G、无 worker；Workload 无；入口使用 Global master IP；插件 无
+  behavior:
+    useBuiltInScenarioDefaults: false
+    collectMissingRequiredInputsOnce: true
+    generateDeploymentSpecBeforeValues: true

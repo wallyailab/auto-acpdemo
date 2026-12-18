@@ -1,0 +1,85 @@
+# Cluster Plugin template: Alauda Container Platform Log Storage for ClickHouse
+# Source: Logging Service 4.3 install_log ModuleInfo example and log-clickhouse package plugin-config.yaml.
+# Usage: copy this object into values extensions.plugins[]. version/appVersion/packagePath 由 violet ac packages/download-app 解析。
+# For LocalVolume storage, replace localVolumeSpec.nodes with storage node IPs in the target cluster.
+# components.clickhouse.type=single supports one node; normal requires exactly three nodes/replicas.
+
+name: logclickhouse
+version: ""
+packagePath: ""
+package:
+  appID: log-clickhouse
+  appVersion: ""
+targetCluster: global
+moduleInfoName: global-logclickhouse
+labels:
+  cpaas.io/product: Platform-Center
+config:
+  components:
+    nodeSelector: []
+    tolerations: []
+    clickhouse:
+      storagePolicy:
+        type: Default
+        defaultSpec:
+          dataStorage:
+            type: LocalVolume
+            size: 200
+            localVolumeSpec:
+              nodes:
+                - "<storage-node-ip>"
+              path: /cpaas/data/clickhouse
+            storageClassSpec:
+              name: cpaas-clickhouse
+              replicas: 3
+      tieredPolicy:
+        enabled: false
+        coldStorage:
+          type: S3
+          s3Spec:
+            credentials: ""
+        coldTTL:
+          audit: 0
+          event: 0
+          logKubernetes: 0
+          logPlatform: 0
+          logSystem: 0
+          logWorkload: 0
+      resources:
+        requests:
+          cpu: 200m
+          memory: 256Mi
+        limits:
+          cpu: "2"
+          memory: 4Gi
+      ttl:
+        audit: 180
+        event: 180
+        logKubernetes: 7
+        logPlatform: 7
+        logSystem: 7
+        logWorkload: 7
+      type: single
+    razor:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 256Mi
+        limits:
+          cpu: "2"
+          memory: 1Gi
+    vector:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 256Mi
+        limits:
+          cpu: "4"
+          memory: 1Gi
+      storage:
+        path: /cpaas/data/vector
+        size: 50
+push:
+  enabled: true
+wait:
+  enabled: true

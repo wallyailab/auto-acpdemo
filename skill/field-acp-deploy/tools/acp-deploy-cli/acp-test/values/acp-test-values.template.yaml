@@ -1,0 +1,204 @@
+# ACP API test values 模板
+# 用途：作为 AI 生成本次运行 values-<runId>.yaml 的复制源。
+# 示例：同目录下 *-values.example.yaml 只用于展示一组具体填写方式。
+# 真实执行时不要直接覆盖本模板；复制后替换 IP、集群名、路径和 runId。
+
+schemaVersion: 1
+
+# 真实执行时复制为 acp-test/values/values-<runId>.yaml 或 values-<run-name>-<runId>.yaml。
+# run.name、runner.remote.envFile、output.* 和 state/result 路径建议带同一个 runId。
+
+run:
+  name: api-test-<runId>
+  timeoutSeconds: 1200
+  # 0 表示不限制总等待时间；按 pollIntervalSeconds 持续探测，容器结束后立即进入后续阶段。
+  waitTimeoutSeconds: 0
+  pollIntervalSeconds: 60
+
+platform:
+  url: https://192.0.2.10
+  usernameEnv: ACP_PLATFORM_USERNAME
+  passwordEnv: ACP_PLATFORM_PASSWORD
+  # Ares TOKEN 必填：优先从该 env 读取已生成的平台 access token。
+  tokenEnv: ACP_PLATFORM_TOKEN
+  # tokenEnv 未设置时，可从 global-orchestrator 生成的 0600 env 文件读取 ACP_PLATFORM_TOKEN；真实执行建议 global-orchestrator/state/<runId>-platform-token.env。
+  tokenFile: ""
+  tokenFileEnvName: ACP_PLATFORM_TOKEN
+  # 如需工具自动向 /auth/v1/accesstoken 生成 TOKEN，启用后通过 idTokenEnv 或 authorizationEnv 提供当前登录会话的 id token。
+  tokenGenerate:
+    enabled: false
+    idTokenEnv: ACP_PLATFORM_ID_TOKEN
+    authorizationEnv: ""
+    description: ares-api-test
+    expirationSeconds: 604800
+  insecureSkipTlsVerify: true
+
+test:
+  regionName: workload-1
+  caseType: AcceptanceTesting
+  testcases: ""
+  pyKeyExpression: ""
+  pyIgnore: ""
+  pyIgnoreGlob: ""
+  resourcePrefix: actest
+  workerNum: 2
+  clearProject: false
+  extraEnv: {}
+  extraEnvFromEnv: {}
+
+nodeAccess:
+  vmIps:
+    - 192.0.2.10
+  username: root
+  port: 22
+  passwordEnv: ""
+  keyFile: ~/.ssh/id_rsa
+  keyMountPath: /app/key
+
+registry:
+  destination:
+    address: 192.0.2.10:11443
+    namespace: automation
+    # Global 11443 registry 默认需要认证，优先从当前 Global 的 registry-admin Secret 获取。
+    noAuth: false
+    fromGlobalSecret:
+      enabled: true
+      namespace: cpaas-system
+      name: registry-admin
+      usernameKey: username
+      passwordKey: password
+      backend: ac
+      acBinary: /usr/bin/ac
+      acSession: apitest
+      acCluster: global
+    usernameEnv: ""
+    passwordEnv: ""
+    tlsVerify: false
+  source:
+    registry: mirror.invalid
+    usernameEnv: ""
+    passwordEnv: ""
+    useCredentialsIfPresent: false
+    # 如果源仓库遇到 x509，再显式改为 false，工具会追加 --src-tls-verify=false。
+    # tlsVerify: false
+
+images:
+  skopeo: skopeo
+  architecture:
+    os: linux
+    arch: amd64
+  sync:
+    enabled: true
+    # 镜像同步在 Global master 上执行 skopeo：源仓库 -> 当前平台 11443 仓库。
+    remote:
+      enabled: true
+  items:
+    - name: ares
+      source: mirror.invalid/automation/ares:release-4.2
+      destination: 192.0.2.10:11443/automation/ares:release-4.2
+      envName: ""
+      required: true
+    - name: qaimages-helloworld
+      source: mirror.invalid/automation/qaimages:helloworld
+      destination: 192.0.2.10:11443/automation/qaimages:helloworld
+      envName: IMAGE
+      required: false
+    # 按测试范围启用以下可选镜像，并复制到 Global registry 的 automation 项目下。
+    # - name: custom-tensorflow-test
+    #   source: mirror.invalid/3rdparty/custom-tensorflow-test:v2.12
+    #   destination: 192.0.2.10:11443/automation/custom-tensorflow-test:v2.12
+    #   envName: ""
+    #   required: false
+    # - name: wasm-add-header-rs-demo
+    #   source: mirror.invalid/asm/wasm-add-header-rs-demo:b3bd48d
+    #   destination: 192.0.2.10:11443/automation/wasm-add-header-rs-demo:b3bd48d
+    #   envName: ""
+    #   required: false
+    # - name: otel-demo-consumer-java-for-test
+    #   source: mirror.invalid/asm/demo/otel-demo-consumer-java-for-test:f3da3119
+    #   destination: 192.0.2.10:11443/automation/otel-demo-consumer-java-for-test:f3da3119
+    #   envName: ""
+    #   required: false
+    # - name: otel-demo-provider-java-for-test
+    #   source: mirror.invalid/asm/demo/otel-demo-provider-java-for-test:f3da3119
+    #   destination: 192.0.2.10:11443/automation/otel-demo-provider-java-for-test:f3da3119
+    #   envName: ""
+    #   required: false
+    # - name: otel-demo-consumer-java
+    #   source: mirror.invalid/asm/demo/otel-demo-consumer-java:b6a753c5
+    #   destination: 192.0.2.10:11443/automation/otel-demo-consumer-java:b6a753c5
+    #   envName: ""
+    #   required: false
+    # - name: otel-demo-provider-java
+    #   source: mirror.invalid/asm/demo/otel-demo-provider-java:b6a753c5
+    #   destination: 192.0.2.10:11443/automation/otel-demo-provider-java:b6a753c5
+    #   envName: ""
+    #   required: false
+    # - name: asm-test-image-5657d3d
+    #   source: mirror.invalid/asm/asm-test-image:5657d3d
+    #   destination: 192.0.2.10:11443/automation/asm-test-image:5657d3d
+    #   envName: ""
+    #   required: false
+    # - name: asm-test-image-latest
+    #   source: mirror.invalid/asm/asm-test-image:latest
+    #   destination: 192.0.2.10:11443/automation/asm-test-image:latest
+    #   envName: ""
+    #   required: false
+
+runner:
+  docker: nerdctl
+  dockerGlobalArgs:
+    - --insecure-registry
+  remote:
+    enabled: true
+    host: 192.0.2.10
+    username: root
+    port: 22
+    sshKeyFile: ~/.ssh/id_rsa
+    envFile: /tmp/acp-test/<runId>.env
+  containerName: ""
+  image: 192.0.2.10:11443/automation/ares:release-4.2
+  network: host
+  reportRoot: /ares-report
+  removeExistingContainer: false
+  registryLogin:
+    enabled: true
+    registry: 192.0.2.10:11443
+    usernameEnv: ""
+    passwordEnv: ""
+  extraDockerArgs: []
+  volumes: []
+  chainToolVolume:
+    enabled: false
+  reportServer:
+    enabled: false
+    port: 8000
+    bindAddress: 127.0.0.1
+
+verify:
+  requireSuccessExitCode: true
+  # Ares 可能因内部用例失败返回非 0；只要报告完整生成，就继续导出报告，不自动重跑。
+  acceptNonZeroExitCodeWithCompleteReport: true
+  requireReport: true
+  # 失败/异常用例应作为报告结果呈现；不要因为 Allure 有 failed/broken 就触发自动重跑。
+  requireAllurePassed: true
+  treatAllureFailuresAsReportResult: true
+
+retry:
+  enabled: true
+  maxRounds: 3
+  usePyKeyExpression: true
+
+notify:
+  enabled: false
+  wecomTokenEnv: WeChat_Robot_TOKEN
+
+output:
+  envFile: acp-test/output/<runId>.env
+  redactedEnvFile: acp-test/output/<runId>.env.redacted
+  imagesFile: acp-test/output/<runId>-images.json
+  dockerCommandFile: acp-test/output/<runId>-docker-command.txt
+  summaryFile: acp-test/output/<runId>-summary.md
+  reportArchiveFile: acp-test/output/<runId>-allure-report.tgz
+  stateFile: acp-test/state/<runId>-state.json
+  resultFile: acp-test/state/<runId>-result.json

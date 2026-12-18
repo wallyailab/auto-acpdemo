@@ -1,0 +1,10 @@
+name: log-storage-operator
+package: {appID: log-storage-operator}
+targetCluster: <storage-cluster-name>
+namespace: cpaas-system
+subscriptionName: log-storage-operator
+channel: alpha
+source: platform
+createNamespace: false
+installPlanApproval: Automatic
+wait: {enabled: true}

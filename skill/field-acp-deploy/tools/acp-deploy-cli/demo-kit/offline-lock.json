@@ -1,0 +1,4 @@
+{
+  "docker.io/library/busybox:1.36.1": "95c678d9f9f4cec85ba37eac83c5787daec598a133a0fdcf2f499d4a0b46077b",
+  "docker.io/library/nginx:1.27-alpine": "123cc1a177bb0c68aea461e384bd5f3550a9cbce67eae1ad31e2c2d458329b67"
+}

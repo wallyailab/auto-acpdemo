@@ -1,0 +1,28 @@
+# OLM Operator template for Envoy Gateway.
+# Resolve packagePath and startingCSV from the selected ACP package before use.
+name: envoy-gateway-operator
+packageName: envoy-gateway-operator
+packagePath: ""
+package:
+  appID: envoy-gateway-operator
+  appVersion: ""
+targetCluster: <target-cluster-name>
+namespace: envoy-gateway-system
+subscriptionName: envoy-gateway-operator
+channel: stable
+installPlanApproval: Automatic
+approveInstallPlan: false
+startingCSV: ""
+source: platform
+sourceNamespace: cpaas-system
+targetNamespaces: ""
+createNamespace: true
+push:
+  enabled: false
+wait:
+  enabled: true
+verifyPods:
+  enabled: true
+  namespaces: [envoy-gateway-system]
+  labelSelector: ""
+  required: false

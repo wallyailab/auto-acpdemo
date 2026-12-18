@@ -1,0 +1,55 @@
+global
+    log     127.0.0.1 local0
+    nbproc 1
+    maxconn 51200
+    pidfile /etc/haproxy/haproxy.pid
+    tune.ssl.default-dh-param 2048
+
+defaults
+    mode tcp
+    maxconn 51200
+    option redispatch
+    option abortonclose
+    timeout connect 5000ms
+    timeout client 2m
+    timeout server 2m
+    log global
+    balance roundrobin
+
+# Workload HAProxy is a separate instance from the Global HAProxy.
+# Its 6443 listener must never share an address with Global 6443.
+
+frontend cpaas_workload_frontend_6443
+    bind __WORKLOAD_LISTEN_ADDRESS__:6443
+    mode tcp
+    default_backend cpaas_workload_6443
+
+frontend cpaas_workload_frontend_11780
+    bind __WORKLOAD_LISTEN_ADDRESS__:11780
+    mode tcp
+    default_backend cpaas_workload_11780
+
+frontend cpaas_workload_frontend_11781
+    bind __WORKLOAD_LISTEN_ADDRESS__:11781
+    mode tcp
+    default_backend cpaas_workload_11781
+
+backend cpaas_workload_6443
+    mode tcp
+    balance roundrobin
+    default-server on-marked-down shutdown-sessions
+    server workload-1 __WORKLOAD_CP_1_IP__:6443 check port 6443 inter 1000 maxconn 51200 verify none
+    server workload-2 __WORKLOAD_CP_2_IP__:6443 check port 6443 inter 1000 maxconn 51200 verify none
+    server workload-3 __WORKLOAD_CP_3_IP__:6443 check port 6443 inter 1000 maxconn 51200 verify none
+
+backend cpaas_workload_11780
+    mode tcp
+    balance roundrobin
+    default-server on-marked-down shutdown-sessions
+__WORKLOAD_11780_BACKENDS__
+
+backend cpaas_workload_11781
+    mode tcp
+    balance roundrobin
+    default-server on-marked-down shutdown-sessions
+__WORKLOAD_11781_BACKENDS__

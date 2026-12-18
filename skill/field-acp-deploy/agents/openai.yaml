@@ -1,0 +1,4 @@
+interface:
+  display_name: "ACP 部署与演示"
+  short_description: "新建 ACP 环境，部署并验收应用、Gateway 与 TopoLVM"
+  default_prompt: "使用 $field-acp-deploy 创建 ACP 4.4.2 默认 Demo，验收后给我可直接访问的链接。"

@@ -1,0 +1,15 @@
+# Cluster Plugin template for ACP Gateway API support.
+# Resolve version/appVersion/packagePath from the 4.4 package manifest/internal browser.
+name: gatewayapi-plugin
+version: ""
+packagePath: ""
+package:
+  appID: gatewayapi-plugin
+  appVersion: ""
+targetCluster: <target-cluster-name>
+moduleInfoName: <target-cluster-name>-gatewayapi-plugin
+config: {}
+push:
+  enabled: true
+wait:
+  enabled: true

@@ -1,0 +1,225 @@
+schemaVersion: 1
+workflowKind: scenario-workflow
+scenario:
+  key: global-ha-environment
+  name: Global + Workload 双自建 VIP 高可用环境
+  description: 创建三 control-plane Global 和三 control-plane Workload；两个集群分别使用独立的自建 VIP，不创建
+    worker，不安装普通可选插件。
+shortPrompt:
+  routing: explicit-key-only
+  patterns:
+  - 使用内置场景 global-ha-environment：ACP <acpVersion>，Global VIP <globalVip>，Workload
+    VIP <workloadVip>
+  - 场景 global-ha-environment：ACP <acpVersion>，Global VIP <globalVip>，Workload VIP
+    <workloadVip>
+  requiredInputs:
+  - acpVersion
+  - globalVip
+  - workloadVip
+  optionalInputs:
+  - workloadClusterName
+  - osImage
+  - installerDownload
+  - cloudRegion
+  - availabilityZone
+  defaults:
+    osImageFromPolicy: scenarios/os-compatibility.yaml#scenarioDefaults.global-ha-environment
+    workloadClusterName: workload-1
+  doNotAskDefaults:
+  - Global cluster name
+  - Global and Workload three control-plane topology
+  - control-plane flavor and resource spec
+  - system and data disk size
+  - no workers
+  - Global and Workload self-managed VIP mode
+  - Global and Workload keepalived VRID
+  - no NFS or optional extensions
+  - API automation disabled
+  - default operating system selected by ACP version compatibility policy
+  - default Workload cluster name
+  askOnlyWhen:
+  - ACP major.minor series profile does not exist
+  - globalVip or workloadVip is missing, invalid, duplicated, or conflicts with a
+    node IP
+  - workload cluster name is explicitly global or conflicts with an existing cluster
+  - OS image is explicitly private but cannot be resolved by imageID, imageName, or
+    image-catalog aliases
+  - installer download mode is url but installer download command or URL is missing
+  - AC_ACCOUNT/AC_USERNAME/AC_PASSWORD is missing when downloading installer via violet
+    ac
+  - CTYUN_RELAY_AK or CTYUN_RELAY_SK is missing before creating cloud hosts
+  - image login/key injection method is unknown
+  - user requests resource release or deletion
+requiredFiles:
+  scenario: tools/acp-deploy-cli/scenarios/global-ha-environment.yaml
+  profileTemplate: tools/acp-deploy-cli/profiles/acp/<acpSeries>.yaml
+  profileSeriesFrom: acpVersion major.minor
+  imageCatalog: tools/acp-deploy-cli/instance-manager/image-catalog.json
+  osCompatibility: tools/acp-deploy-cli/scenarios/os-compatibility.yaml
+execution:
+  mode: global-workload-ha
+  autoYesWhenInputsComplete: true
+  resourceBudget:
+    maxCpu: 48
+    maxMemoryGiB: 96
+    maxDiskGiB: 600
+  valuesNaming:
+    runIdFormat: <slug>-<YYYYMMDD-HHMMSS>-<4hex>
+    globalValues: global-orchestrator/values/values-<runId>.yaml
+    workloadValues: workload-cluster/values/values-<workloadClusterName>-<runId>.yaml
+    requireExplicitValuesArg: true
+  phaseOrder:
+  - credential-preflight
+  - resolve-image
+  - create-global-instances
+  - create-workload-instances
+  - notify-instances
+  - deploy-global
+  - create-workload-cluster
+  - collect-summary
+  skippedPhases:
+  - prepare-nfs-server
+  - install-optional-cluster-extensions
+  toolCommands:
+    credential-preflight:
+      description: 检查 CTYUN_RELAY_AK/CTYUN_RELAY_SK、SSH key、AC/violet 下载所需环境变量。
+    resolve-image:
+      description: 用户提供 OS 镜像时按 image catalog 解析；未提供时按 ACP 版本策略选择默认镜像。ACP 4.4+ 仅接受
+        Kylin V11 或 Ubuntu 22.04 LTS（内核 5.15.0-56-generic）。
+    create-global-instances:
+      command: python3 instance-manager/ctyun_instance_manager.py create --flavor-name
+        s2.2xlarge.2 --count 3 --boot-disk-size 50 --data-disk-size 20 --data-disk-type
+        SATA --per-instance --no-notify
+    create-workload-instances:
+      command: python3 instance-manager/ctyun_instance_manager.py create --flavor-name
+        s2.2xlarge.2 --count 3 --boot-disk-size 50 --data-disk-size 20 --data-disk-type
+        SATA --per-instance --no-notify
+    notify-instances:
+      description: 汇总 Global 和 Workload 两次创建结果后只发送一次机器开通通知；创建子命令使用 --no-notify。
+    deploy-global:
+      command: python3 global-orchestrator/global_orchestrator.py --values global-orchestrator/values/values-<runId>.yaml
+        --step all --yes
+    create-workload-cluster:
+      command: python3 workload-cluster/workload_cluster.py --values workload-cluster/values/values-<workloadClusterName>-<runId>.yaml
+        --step all --yes
+cloudInstances:
+  ssh:
+    username: root
+    port: 22
+    keyFile: ~/.ssh/id_rsa
+    publicKeyFile: ~/.ssh/id_rsa.pub
+  image:
+    valueFromInput: osImage
+    defaultValueFromPolicy: scenarios/os-compatibility.yaml#scenarioDefaults.global-ha-environment
+    compatibilityPolicy: scenarios/os-compatibility.yaml
+    defaultImageType: 1
+    resolvePolicy: catalog-first-public-fallback
+    allowOverride: true
+    resolveBy:
+    - imageID
+    - imageName
+    - alias
+    - publicImageNameAsID
+  groups:
+  - key: global-control-plane
+    role: global-control-plane
+    count: 3
+    namePrefix: global-master
+    flavorName: s2.2xlarge.2
+    resources:
+      cpu: 8
+      memoryGiB: 16
+    systemDisk:
+      sizeGiB: 50
+    attachDataDisks:
+    - sizeGiB: 20
+      type: SATA
+  - key: workload-control-plane
+    role: workload-control-plane
+    count: 3
+    namePrefix: workload-master
+    flavorName: s2.2xlarge.2
+    resources:
+      cpu: 8
+      memoryGiB: 16
+    systemDisk:
+      sizeGiB: 50
+    attachDataDisks:
+    - sizeGiB: 20
+      type: SATA
+global:
+  clusterName: global
+  descriptionTemplate: ACP <acpVersion> Global + Workload 双自建 VIP 高可用环境
+  controlPlanes:
+    fromInstanceGroup: global-control-plane
+  vip:
+    provider: ctyun-havip
+    addressFromInput: globalVip
+    selfVip: true
+    vrid: 137
+    requireReachable: false
+    requireHighAvailability: true
+    rejectNodeIp: true
+  nodes:
+    controlPlanesAppDeployable: true
+  installer:
+    downloadMode: ctyun-repository
+    downloadFromInput: installerDownload
+    downloadFromInputBehavior: optional-url-override
+    packagePathTemplate: /root/installer-core-v<acpVersion>-x86.tar
+    extractDir: /root
+    setupDir: /root/installer
+    setupScript: setup.sh
+  acCli:
+    installAfterInstallerDownload: true
+    loginAfterGlobalInstall: true
+    session: apitest
+    tokenOutputFile: global-orchestrator/state/<runId>-platform-token.env
+    tokenExpirationYears: 10
+    enabled: false
+  network:
+    cniType: ovn
+    dualStack: false
+    ipv4:
+      clusterCIDR: 10.3.0.0/16
+      serviceCIDR: 10.4.0.0/16
+      joinCIDR: 100.64.0.0/16
+workload:
+  enabled: true
+  version:
+    policy: same-as-global
+    source: kubernetes.global
+  defaultClusterName: workload-1
+  accessBackend: kubectl
+  acSession: apitest
+  acCluster: global
+  controlPlanes:
+    fromInstanceGroup: workload-control-plane
+  workers: []
+  apiServer:
+    endpointFromInput: workloadVip
+    ha:
+      provider: ctyun-havip
+      addressFromInput: workloadVip
+    keepalived:
+      enabled: false
+      vipFromInput: workloadVip
+      vport: 6443
+      vrid: 136
+      type: external
+  registry:
+    fromGlobalSecret:
+      enabled: true
+  network:
+    type: kube-ovn
+    transmitType: overlay
+    stack: Ipv4
+    podCIDR: 10.5.0.0/16
+    serviceCIDR: 10.6.0.0/16
+    joinCIDR: 100.65.0.0/16
+    dnsDomain: cluster.local
+    device: ''
+nfs:
+  enabled: false
+extensions:
+  enabled: false

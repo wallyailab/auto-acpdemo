@@ -1,0 +1,10 @@
+{
+  "relay": "relay.invalid",
+  "region": "00000000000000000000000000000000",
+  "vpc": "00000000-0000-0000-0000-000000000001",
+  "subnet": "00000000-0000-0000-0000-000000000002",
+  "packages": "packages.invalid",
+  "bucket": "example-bucket",
+  "catalog": "catalog.invalid",
+  "mirror": "mirror.invalid"
+}

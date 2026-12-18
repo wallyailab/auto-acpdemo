@@ -1,0 +1,95 @@
+acpVersion: "4.4.2"
+schemaVersion: 1
+run:
+  name: metallb-operator-__RUN__
+  timeoutSeconds: 1200
+  waitTimeoutSeconds: 900
+  pollIntervalSeconds: 15
+  pushConcurrency: 1
+  applyConcurrency: 1
+global:
+  clusterName: global
+  backend: kubectl
+  applyMode: ssh
+  kubectl: kubectl
+  kubeconfig: /root/.kube/config
+  host:
+    ip: __GLOBAL__
+    username: root
+    port: 22
+    keyFile: ~/.ssh/id_rsa
+platform:
+  url: https://__GLOBAL__
+  usernameEnv: ACP_PLATFORM_USERNAME
+  passwordEnv: ACP_PLATFORM_PASSWORD
+  insecureSkipTlsVerify: true
+registry:
+  address: __GLOBAL__:11443
+  usernameEnv: ACP_REGISTRY_USERNAME
+  passwordEnv: ACP_REGISTRY_PASSWORD
+violet:
+  runMode: global-ssh
+  binary: /usr/bin/violet
+  workingDirectory: /root/acp-extensions
+  install:
+    enabled: true
+    url: https://packages.invalid/example-bucket/violet/latest/violet_linux_amd64?download=1
+    path: /usr/bin/violet
+    force: false
+  extraArgs: []
+  ac:
+    enabled: false
+targetClusters:
+- name: workload-1
+  type: workload
+  backend: kubectl
+  applyMode: ssh
+  kubectl: kubectl
+  kubeconfig: /root/.kube/config
+  host:
+    ip: __MASTER__
+    username: root
+    port: 22
+    keyFile: ~/.ssh/id_rsa
+storage:
+  nfs:
+    enabled: false
+extensions:
+  plugins: []
+  operators:
+  - name: metallb-operator
+    packageName: metallb-operator
+    packagePath: ""
+    package:
+      appID: metallb-operator
+      appVersion: ''
+    targetCluster: workload-1
+    namespace: metallb-system
+    subscriptionName: metallb-operator-subs
+    channel: alpha
+    installPlanApproval: Manual
+    approveInstallPlan: true
+    startingCSV: ''
+    source: system
+    sourceNamespace: cpaas-system
+    targetNamespaces: ''
+    createNamespace: false
+    push:
+      enabled: false
+    wait:
+      enabled: true
+    verifyPods:
+      enabled: true
+      namespaces:
+      - metallb-system
+      labelSelector: ''
+      required: false
+    apply:
+      enabled: false
+    subscriptionManagedBy: metallb
+verify:
+  requireReady: true
+output:
+  manifestFile: __OUT__/metallb-operator.manifest.yaml
+  redactedManifestFile: __OUT__/metallb-operator.redacted.yaml
+  stateFile: __OUT__/metallb-operator.state.json

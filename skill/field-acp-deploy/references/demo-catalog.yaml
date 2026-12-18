@@ -1,0 +1,31 @@
+schemaVersion: 1
+namespacePolicy: one-project-one-namespace
+selectionColumn: 选择
+runtimeContract:
+  series: acp-4.4
+  imageRunbook: tools/acp-deploy-cli/demo-kit/container/image-and-runtime-runbook.md
+  publicImages:
+    staticWeb: docker.io/library/nginx:1.27-alpine
+    configSecretAndJobs: docker.io/library/busybox:1.36.1
+  webPort: 8080
+  servicePort: 80
+  healthPaths:
+  - /healthz
+  - /readyz
+  metadataPaths:
+  - /version
+  - /metrics
+  pageLanguage: en
+modules:
+- key: container
+  name: 容器
+  file: ../tools/acp-deploy-cli/demo-kit/container/module.yaml
+- key: devops
+  name: DevOps
+  file: ../tools/acp-deploy-cli/demo-kit/devops/module.yaml
+- key: servicemesh
+  name: Service Mesh
+  file: ../tools/acp-deploy-cli/demo-kit/servicemesh/module.yaml
+- key: ai
+  name: AI
+  file: ../tools/acp-deploy-cli/demo-kit/ai/module.yaml
