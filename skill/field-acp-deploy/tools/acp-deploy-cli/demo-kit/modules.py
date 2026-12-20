@@ -34,7 +34,7 @@ def plan(requested, version):
         raise ValueError("未知模块 " + ", ".join(sorted(unknown)))
     reasons = [name + " 尚未提供部署实现" for name in selected
                if specs[name]["status"] != "available" or name not in ("container", "devops")]
-    target = "quick-create-acp" if "devops" in selected else "quick-create-democluster"
+    target = "quick-create-democluster"
     if not re.fullmatch(r"4\.4\.\d+", version) or ("devops" in selected and version != "4.4.2"):
         reasons.append("所选模块不支持该版本")
     result = dict(modules=selected, acpVersion=version, scenario=target, blockers=reasons)
@@ -64,12 +64,7 @@ def dispatch(action, spec, run):
     state = json.loads((job/"job-state.json").read_text())
     if "devops" in spec["modules"]:
         if action == "status":
-            report = KIT.parents[4]/"work"/("replay-"+run)/"module-status.json"
-            data = json.loads(report.read_text()) if report.exists() else dict(run=run,status="NOT_RUN")
-            if data["run"] != run or ("steps" in data and set(data["steps"]) != set(spec["steps"])):
-                raise ValueError("记录与当前模块选择不一致")
-            print(json.dumps(data, ensure_ascii=False, indent=2))
-            return 0
+            return subprocess.run([sys.executable,KIT/"devops/demo.py","status",run],cwd=CLI).returncode
         if state["status"] != "success":
             raise ValueError("请先完成目标平台验收")
         command = [KIT/"devops/demo.py", "deploy", run]

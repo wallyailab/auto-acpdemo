@@ -29,10 +29,10 @@ def main():
         c=[x.strip() for x in line.strip('|').split('|')]
         if len(c)!=5 or c[0] not in {'0','1'}: continue
         if c[0]=='1':
-            key = next((k for k, value in catalog_by_key.items() if value.get('name') == c[2]), '')
+            key = next((k for k, value in catalog_by_key.items() if value.get('name') == c[2] or c[2] in value.get('aliases', [])), '')
             record = catalog_by_key.get(key, {})
             execution = record.get('execution', {})
-            chosen.append({'key': key, 'module':c[1], 'demo':c[2], 'dependencies':record.get('dependencies', [x.strip() for x in c[3].split('、') if x.strip()]), 'acceptance':c[4], 'execution':execution, 'executionSupported': bool(execution.get('workflow') or execution.get('demoIds')) and execution.get('status', 'implemented') not in {'planned', 'pending-template'}})
+            chosen.append({'key': key, 'module':c[1], 'demo':record.get('name', c[2]), 'dependencies':record.get('dependencies', [x.strip() for x in c[3].split('、') if x.strip()]), 'acceptance':record.get('acceptance',c[4]) if key=='java-board' else c[4], 'execution':execution, 'executionSupported': bool(execution.get('workflow') or execution.get('demoIds')) and execution.get('status', 'implemented') not in {'planned', 'pending-template'}})
     selected_keys = {x.get('key') for x in chosen}
     auto_selected = []
     if {'service-exposure','gateway-routing'} & selected_keys and 'app-deploy' not in selected_keys and 'app-deploy' in catalog_by_key:
@@ -51,7 +51,14 @@ def main():
     if any(module_keys.get(item['key']) != 'container' for item in chosen):
         plan['modules'] = list(dict.fromkeys(module_keys.get(item['key']) for item in chosen))
         plan['moduleEntry'] = 'demo-kit/modules.py'
-    plan['requiredChecks'] = []
+    plan['requiredChecks'] = [check for row in chosen for check in row['execution'].get('checks', [])]
+    if 'java-board' in selected_keys:
+        plan['moduleNamespaces'] = {'devops': 'acp-java'}
+        if 'container' in plan['modules']:
+            plan['moduleNamespaces']['container'] = a.namespace
+            plan['scenarioOverrides'] = {'demoModules': ['container','devops']}
+        else:
+            plan['namespace'] = 'acp-java'
     if 'stateful-storage' in container_ids:
         plan['requiredChecks'].append('verify-storage')
     if any(row['execution'].get('workflow') == 'service-exposure' for row in chosen):

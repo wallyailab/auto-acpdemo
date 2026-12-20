@@ -16,7 +16,7 @@ class ModuleTests(unittest.TestCase):
         self.report = Path(folder.name)/'report.json'
 
     def test_concurrency(self):
-        steps = graph(apps_only=True)
+        steps = {'shared.workspace':[], **{key:['shared.workspace'] for key in ('gitlab','nexus','harbor')}}
         barrier = threading.Barrier(3, timeout=3)
         actions = {k: barrier.wait for k in steps}
         actions['shared.workspace'] = lambda: None
@@ -41,13 +41,16 @@ class ModuleTests(unittest.TestCase):
                 validate(steps)
 
     def test_catalog(self):
-        import demo
-        self.assertEqual({k[4:] for k in graph() if k.startswith('ext.')}, set(demo.check_packages()))
+        from devops.pipeline import manifests
+        pipeline, run = manifests("reg","git","hub","worker","main")
+        steps = pipeline["spec"]["tasks"][0]["taskSpec"]["steps"]
+        self.assertEqual([s["name"] for s in steps], ["checkout","test-package","quality-gate","build-publish","rollout"])
+        self.assertEqual(len(run["spec"]["workspaces"]),7)
         for key in ('ai','servicemesh','container,ai'):
             self.assertEqual(plan(key,'4.4.2')['status'],'BLOCKED')
         self.assertEqual(plan('container','4.4.2')['scenario'],'quick-create-democluster')
         self.assertEqual(plan('container,devops','4.4.2')['steps'],graph())
         steps = plan('devops','4.4.2')['steps']
-        self.assertIn('container.backend',steps)
+        self.assertIn('connectors',steps)
         self.assertNotIn('container.apps',steps)
         self.assertNotIn('ext.metallb',steps)

@@ -619,6 +619,13 @@ def render_global_values(spec: dict[str, Any], job_dir: Path) -> Path:
         set_path(values, "global.version.platformVersion", f"v{version}")
         set_path(values, "installerHost.ctyunRepository.platformVersion", f"v{version}")
         set_path(values, "installerHost.packagePath", f"/root/installer-core-v{version}-x86.tar")
+    if spec.get("scenarioKey") == "quick-create-democluster" and version == "4.4.2":
+        disks = group_map(spec)["global-master"].get("attachDataDisks") or []
+        if (len(instances) != 1 or installer is not instances[0] or
+                installer.get("groupKey") != "global-master" or not installer.get("instanceID")
+                or len(disks) != 1 or disks[0].get("sizeGiB") != 70):
+            raise ValueError("4.4.2 Demo 需要唯一管理节点和一块 70 GiB 仓库数据盘")
+        set_path(values, "installerHost.demoMinioMasterID", str(installer["instanceID"]))
     cloud_ssh = (spec.get("cloudInstances") or {}).get("ssh") or {}
     if cloud_ssh.get("keyFile"):
         set_path(values, "ssh.keyFile", str(cloud_ssh["keyFile"]))
@@ -792,6 +799,9 @@ def execute(
     def deploy_demo():
         command = [sys.executable, "-u", str(ACP_DIR / "demo-kit/quick_demo.py"),
                    "deploy", "--run-id", spec["runId"], "--yes"]
+        combined = spec.get("demoModules") == ["container","devops"]
+        if combined:
+            command = [sys.executable, "-u", str(ACP_DIR / "demo-kit/devops/demo.py"), "deploy", spec["runId"]]
         acceptance = folder / "acceptance.json"
         previous = acceptance.stat().st_mtime_ns if acceptance.exists() else None
         if run_command(command, cwd=ACP_DIR, log_path=folder / "demo-worker.log"):
@@ -801,6 +811,11 @@ def execute(
         result = load_json(acceptance, {}) or {}
         if result.get("run") != spec["runId"] or result.get("status") != "PASS":
             raise RuntimeError("未取得本次 Demo 的 PASS 验收记录")
+        if combined:
+            report = load_json(folder / "module-status.json", {})
+            if report.get("run") != spec["runId"] or report.get("status") != "PASS":
+                raise RuntimeError("组合部署未通过")
+            return {"acceptance":"PASS","url":result["url"],"javaURL":report["steps"]["devops.delivery"]["url"]}
         return {"acceptance": "PASS", "url": result["url"]}
     try:
         execute_phase(spec, state, job_dir, "deploy-demo", deploy_demo,

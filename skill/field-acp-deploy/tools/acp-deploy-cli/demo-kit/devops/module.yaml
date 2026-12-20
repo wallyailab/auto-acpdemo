@@ -2,17 +2,18 @@ key: devops
 name: DevOps
 status: available
 demos:
-- key: delivery-live
-  name: 端到端流水线
-  dependencies:
-  - container-platform
-  includes:
-  - GitLab
-  - SonarQube
-  - Nexus
-  - Harbor
-  - Tekton
-  acceptance: commit, quality gate, artifact, image and live version
+- key: java-board
+  name: Java 发布看板
+  aliases: [端到端流水线]
+  selection: 0
+  dependencies: [container-platform, storage-class, topolvm-operator]
+  includes: [Java, GitLab, Nexus, Maven, SonarQube, Buildah, Harbor, Tekton, Connectors, Kubernetes, Webhook, CronJob, Artifact Hub Shim, PVC]
+  acceptance: 手动、GitLab 推送、定时和 Hub 四种运行成功，质量门禁通过，Harbor 摘要与部署一致，页面提交号与 GitLab 一致
   execution:
-    workflow: delivery-live
+    workflow: java-board
     status: implemented
+    scenario: quick-create-democluster
+    acpVersion: 4.4.2
+    namespace: acp-java
+    prerequisites: [PostgreSQL, Redis, GitLab, Nexus, SonarQube, Harbor, Tekton, Connectors, Artifact Hub Shim]
+    checks: [verify-connectors, verify-maven-cache, verify-quality-gate, verify-harbor-digest, verify-live-commit, verify-webhook, verify-schedule, verify-hub]

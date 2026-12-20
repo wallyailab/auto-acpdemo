@@ -27,17 +27,11 @@ def digest(path):
 def targets(profile="all"):
     from image_prep import WEB
     result = {}
-    for name, sha in json.loads((KIT / 'sha256.json').read_text()).items():
-        if not re.fullmatch(r'[a-zA-Z0-9_.-]+', name) or name.startswith('.'):
-            raise ValueError(name)
-        result[name] = (CACHE / name, sha)
     for image, sha in json.loads((KIT / 'offline-lock.json').read_text()).items():
         name = WEB[image][7:] + '.tar'
         result[name] = (KIT / 'offline' / name, sha)
     if profile=="web":
         return {n:v for n,v in result.items() if v[0].parent==KIT/"offline"}
-    if profile=="delivery":
-        return {n:v for n,v in result.items() if v[0].parent==CACHE}
     if profile!="all":
         raise ValueError(profile)
     return result
@@ -116,6 +110,6 @@ if __name__ == '__main__':
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check',action='store_true')
-    parser.add_argument('--profile',choices=['all','web','delivery'],default='all')
+    parser.add_argument('--profile',choices=['all','web'],default='all')
     args=parser.parse_args()
     ensure(args.check,args.profile)

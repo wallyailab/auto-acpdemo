@@ -12,7 +12,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, AskUserQuestion, TaskCreate,
 
 所有 Demo 预置镜像均通过 GitHub 分发。4.4.x 系列共用镜像准备流程，按资源锁校验镜像，平台使用目标补丁对应的安装包。新增镜像需登记名称、平台、OCI 摘要和文件 SHA256。每份镜像独立完整，所需运行工具在发布前放进镜像。禁止分片、LFS 指针、在目标节点构建或安装工具来补齐镜像。发布前用 release/test-oci.sh 逐个导入并实际运行。节点仅用现有 containerd 和 CRI 验收。镜像冲突、摘要错误或运行时不可用时明确报错，禁止回退公网。流水线现场构建的应用版本仍发布到 Harbor。
 
-资源由公开仓库 [auto-acpdemo 资源分支](https://github.com/wallyailab/auto-acpdemo/tree/4.4.2) 提供。新部署机需安装 Git 并可通过 HTTPS 匿名读取该仓库。每次预取、部署和续跑都从 GitHub 下载所选资源，按锁定提交校验清单和文件 SHA256。Web 使用 web，完整 DevOps 使用 delivery。无须预置缓存，下载或校验失败即停止，禁止回退本地副本。凭据只在部署环境提供，禁止提交真实密钥或渲染后的 Secret。
+资源由公开仓库 [auto-acpdemo 资源分支](https://github.com/wallyailab/auto-acpdemo/tree/4.4.2) 提供。新部署机需安装 Git 并可通过 HTTPS 匿名读取该仓库。每次预取、部署和续跑都从 GitHub 下载所选资源，按锁定提交校验清单和文件 SHA256。Web 使用 web。Java 示例源码在 demo-kit/devops/java，工具和构建镜像来自对应官方安装包。无须预置缓存，下载或校验失败即停止，禁止回退本地副本。凭据只在部署环境提供，禁止提交真实密钥或渲染后的 Secret。
 
 维护 ACP-AUTODEMO 时按用户通知更新 GitHub。维护者在源项目核对镜像清单和配套文件，配置与脚本仅随 Skill 发布后运行 `python3 release/sync_demo.py --push`，核对远端 4.4.2 分支和本地锁后再打包验证。普通部署只读仓库。
 
@@ -25,6 +25,14 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, AskUserQuestion, TaskCreate,
 
 先判断是新建、在已有环境补装、查询状态，还是只做计划。命令在本 skill 的 `tools/acp-deploy-cli/` 下执行。ACP 4.4.x 默认演示以随包清单和脚本为准，不需要联网查官方文档。只做计划时禁止申请资源。
 
+## 4.4.2 单集群 Demo 磁盘规划
+
+仅适用于新生成的 quick-create-democluster 4.4.2 任务。1 台管理节点与 4 台 Worker 各分配 50 GiB 系统盘和 70 GiB 数据盘，共 600 GiB。管理节点的 /dev/vdb 专用于平台 MinIO 仓库，四台 Worker 的 /dev/vdb 继续由 TopoLVM 管理。不要使用通用的自动选盘挂载参数。
+
+节点初始化后、启动安装器前，prepareMinioDisk 核对实例 ID、IP、控制面角色及设备。仅在实际部署时对未占用、无签名且全盘逐字节为零的 70 GiB 裸盘创建 XFS，使用 UUID 写入 /etc/fstab，挂载到 /cpaas/minio。首次全盘读取可能耗时数分钟，阶段超时为 30 分钟。已有正确挂载直接复用。若仅挂载丢失且持久化配置完全匹配，可在目标为空且没有现存 MinIO 时重新挂载。安装 Global 前 verifyMinioDisk 再次只读核验，防止回落到系统盘。
+
+发现已有数据、配置冲突、盘符或容量不符、读取失败时停止，不自动清盘、迁移或选择替代设备。已安装集群和旧任务不自动改盘。旧任务若未生成磁盘策略，须在安装前重新渲染 Global values 并核对 installerHost.demoMinioMasterID。存量仓库迁移需单独授权并校验备份。
+
 ## 容器应用入口
 
 默认通过 ACP **Applications（应用）** 创建。每个 Demo 作为一个 Application，将 Deployment、Service 等作为 componentTemplates 一次提交。默认五项为 acp-demo-web-basic、acp-demo-config-secret、acp-demo-jobs、acp-demo-stateful-storage、acp-demo-hpa。按依赖分支并发提交。Workloads 用于查看底层实例和排障。独立 RBAC 和平台基础设施按原流程处理。
@@ -33,7 +41,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, AskUserQuestion, TaskCreate,
 
 ## Demo 模块选择
 
-先读[模块入口](tools/acp-deploy-cli/demo-kit/README.md)。默认容器由 Global 任务自动衔接。明确要求 DevOps 或组合演示时，用 modules.py plan 核对 4.4.2 quick-create-acp 的 workload-1，再对已验收任务执行 deploy。不得在默认单集群任务上套用组合计划或重复申请服务器。Service Mesh 和 AI 仅提供规划，选择时报告阻塞。
+先读[模块入口](tools/acp-deploy-cli/demo-kit/README.md)。默认容器由 Global 任务自动衔接。明确要求 DevOps 或组合演示时，先读 [Java 工具链](tools/acp-deploy-cli/demo-kit/devops/README.md)，在已有 4.4.2 默认 Global 执行 modules.py plan 和 deploy，不重复申请服务器。新建组合任务时，在场景 spec 顶层写入 `demoModules: [container, devops]` 并保留默认 Demo 标记。两个模块并行，工具链按依赖并发启动。按 module-status.json 分别交付已验收的入口，继续跟踪其余任务直到结束。Service Mesh 和 AI 仅提供规划，选择时报告阻塞。
 
 ## TopoLVM 安装与交付
 
@@ -60,7 +68,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, AskUserQuestion, TaskCreate,
 | 只部署指定功能 | 复制[选择表](references/demo-selection.md)，用 demo-plan.py 生成本次计划，按[依赖流程](tools/acp-deploy-cli/demo-kit/container/dependencies.md)执行，保留用户选项 |
 | 已有 ACP 上的独立应用 | [容器演示 skill](../acp-container-demo-automation/SKILL.md) |
 | 单独安装扩展或业务集群 | [扩展](references/cluster-extensions-workflow.md) · [Workload](references/workload-cluster-workflow.md) |
-| 明确要求 quick-create-acp 全套 DevOps | [独立套件](tools/acp-deploy-cli/demo-kit/devops/README.md)，勿在默认 Global 上执行 all |
+| 容器与 DevOps 并行部署 | [组合入口](tools/acp-deploy-cli/demo-kit/README.md)，限 4.4.2 quick-create-democluster |
 | 状态、排障、清理 | [状态与恢复](references/safety-and-state.md) · [验收](references/verification-and-troubleshooting.md) · [清理](references/operations-review.md) |
 
 任何输出都不展示凭据。释放云资源、清理共享对象和外发通知需明确授权。遇到未覆盖的版本或配置冲突，先报告差异，不套用历史地址或未经核对的配置。

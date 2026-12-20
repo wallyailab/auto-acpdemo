@@ -109,7 +109,8 @@ if step == "prefetch":
     sys.exit(0)
 
 envfile = out.parent / "env.yaml"
-ns = "acp-demo-workloads" if step in ("reserve", "allocate") else read(envfile)["acp"]["namespace"]
+storage_only = os.environ.get("ACP_JAVA_STORAGE_ONLY") == "1" and step in ("operators","disks","storage","default")
+ns = "acp-java" if storage_only else ("acp-demo-workloads" if step in ("reserve","allocate") else read(envfile)["acp"]["namespace"])
 require(re.fullmatch("[a-z0-9-]+", ns), "namespace")
 require(
     step
@@ -174,10 +175,8 @@ if step == "operators":
     if "metallb" in requested:
         requested = [n for n in requested if n != "metallb-operator"]
         requested.insert(requested.index("metallb"), "metallb-operator")
-    actions = package_actions(requested,
-        json.loads(ssh("kubectl get productbase base -o json")),
-        json.loads(ssh("kubectl get moduleinfo -o json"))["items"],
-        json.loads(ssh("kubectl get csv -A -o json"))["items"])
+    product, modules, csvs = json.loads(ssh(guard.inventory_command()))
+    actions = package_actions(requested, product, modules["items"], csvs["items"])
     group = requested[0]
     (out / (group + "-actions.json")).write_text(json.dumps(actions, indent=2))
     uploads = [n for n in requested if actions[n] == "upload"]
@@ -532,7 +531,7 @@ if step == "default":
                 raise
             time.sleep(5)
     check_classes(get("sc")["items"])
-    project = read(envfile)["acp"]["project"]
+    project = "acp-demo-project" if storage_only else read(envfile)["acp"]["project"]
     require(
         re.fullmatch("[a-z0-9-]+", project)
         and get("namespace " + ns)["metadata"]["labels"]["cpaas.io/project"] == project,

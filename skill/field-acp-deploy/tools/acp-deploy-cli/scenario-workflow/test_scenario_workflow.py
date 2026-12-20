@@ -36,7 +36,7 @@ class ScenarioWorkflowTest(unittest.TestCase):
         return value
 
     def test_demo_version_routing(self):
-        for version, modern in [("4.3.1", False), ("4.4.99", False), ("v4.5.0", True),
+        for version, modern in [("4.4.2", False), ("4.3.1", False), ("4.4.99", False), ("v4.5.0", True),
                                 ("4.10.0", True), ("5.0.0", True)]:
             with self.subTest(version=version), tempfile.TemporaryDirectory() as tmp:
                 spec = MODULE.validate_spec({"workflowKind":"scenario-workflow", "acpVersion":version},
@@ -58,6 +58,7 @@ class ScenarioWorkflowTest(unittest.TestCase):
                 job = Path(tmp)
                 MODULE.save_state(job / "instances-state.json", {"instances":hosts})
                 values = MODULE.load_yaml(MODULE.render_global_values(spec, job))
+                self.assertEqual(values["installerHost"].get("demoMinioMasterID"), "0" if version=="4.4.2" else None)
                 self.assertEqual(values["installerHost"]["ip"], "10.0.0.6" if modern else "10.0.0.1")
                 self.assertEqual(values["global"]["vip"]["address"], "10.0.0.1")
                 self.assertEqual(len(values["global"]["nodes"]["workers"]), 4)

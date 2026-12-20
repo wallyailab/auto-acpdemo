@@ -17,17 +17,33 @@ def validate(graph):
         pending -= ready
 
 
-def execute(graph, actions, report, run, workers=5):
+def execute(graph, actions, report, run, workers=5, extension_limit=4, capacity=None, recover=None):
     validate(graph)
+    if min(workers,extension_limit)<1:
+        raise ValueError("并发数必须大于零")
     if set(actions) != set(graph):
         raise ValueError("执行步骤和计划不一致")
     rows = {key: dict(status="PENDING", needs=list(deps)) for key, deps in graph.items()}
     result = dict(run=run, status="RUNNING", started=now(), steps=rows)
     write(report, result)
+    def invoke(name):
+        try:
+            return actions[name]()
+        except Exception as error:
+            if not recover or name not in recover:
+                raise
+            rows[name]["firstFailure"] = dict(errorType=type(error).__name__,finished=now())
+            return recover[name]()
+
     active = {}
     failures = {}
     with ThreadPoolExecutor(max_workers=workers) as pool:
         while any(row["status"] == "PENDING" for row in rows.values()) or active:
+            # Limit new heavy tasks without occupying threads with semaphore waits.
+            limit = max(1, min(extension_limit, capacity())) if capacity else extension_limit
+            result["heavyTaskLimit"] = limit
+            def heavy(key):
+                return key.startswith(("ext.", "redis.")) or key in {"postgres","gitlab","harbor","sonarqube","nexus"}
             for name, row in rows.items():
                 if row["status"] != "PENDING":
                     continue
@@ -35,8 +51,10 @@ def execute(graph, actions, report, run, workers=5):
                 if deps & {"FAILED", "BLOCKED"}:
                     row.update(status="BLOCKED", finished=now())
                 elif deps <= {"PASS"} and len(active) < workers:
+                    if heavy(name) and sum(heavy(k) for k in active.values()) >= limit:
+                        continue
                     row.update(status="RUNNING", started=now())
-                    active[pool.submit(actions[name])] = name
+                    active[pool.submit(invoke,name)] = name
             write(report, result)
             if active:
                 for future in wait(active, return_when=FIRST_COMPLETED).done:
@@ -44,6 +62,9 @@ def execute(graph, actions, report, run, workers=5):
                     error = future.exception()
                     if error:
                         failures[name] = error
+                        rows[name]["errorType"] = type(error).__name__
+                    elif name in ("container.verify","devops.delivery") and future.result():
+                        rows[name]["url"] = future.result()
                     rows[name].update(status="FAILED" if error else "PASS", finished=now())
     result.update(status="BLOCKED" if failures else "PASS", finished=now())
     write(report, result)

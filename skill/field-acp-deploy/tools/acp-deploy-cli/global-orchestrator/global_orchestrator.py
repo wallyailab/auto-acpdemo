@@ -1997,6 +1997,46 @@ def run_generate_platform_token(values: dict[str, Any], state: dict[str, Any], s
 
 
 
+def prepare_demo_disk(values, nodes, state, state_file, args, verify=False):
+    master = get(values, "installerHost.demoMinioMasterID", None)
+    if master is None:
+        return
+    host = installer_host_with_ssh(values)
+    controllers = get(values, "global.nodes.controlPlanes", [])
+    if (not master or get(values, "global.version.acpVersion", "") != "4.4.2"
+            or len(controllers) != 1 or controllers[0]["ip"] != host["ip"]
+            or not any(str(n.get("instanceID")) == master and n["ip"] == host["ip"]
+                       and n["role"] == "control-plane" for n in nodes)):
+        raise ValueError("MinIO 数据盘目标与已核验的管理节点不一致")
+    if args.dry_run or not args.yes:
+        print("DRY_RUN: 管理节点 /dev/vdb 70 GiB → /cpaas/minio，未操作磁盘")
+        return
+    script = Path(__file__).with_name("minio_disk.py").read_text()
+    command = "python3 -c " + shlex.quote(script) + (" --verify" if verify else "")
+    stage = "verifyMinioDisk" if verify else "prepareMinioDisk"
+    print(stage, "管理节点 /dev/vdb → /cpaas/minio", flush=True)
+    run_child(ssh_command(host, values, command), 1800, stage, state, state_file)
+
+
+def parallel_demo_prepare(values, nodes, state, state_file, args):
+    """Separate journals keep bootstrap writes out of the disk check's state."""
+    from concurrent.futures import ThreadPoolExecutor
+    child = {"valuesFile": state["valuesFile"], "stages": {}}
+    journal = state_file.with_name("bootstrap-progress.json")
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        task = pool.submit(run_bootstrap_packages, values, child, journal, args)
+        try:
+            prepare_demo_disk(values, nodes, state, state_file, args)
+        finally:
+            task.exception()  # join even on disk failure; retain the primary error
+            state.setdefault("stages", {}).update(child["stages"])
+            if task.exception() is not None and state.get("status") != "failed":
+                state.update(status="failed", currentStage="bootstrapPackages",
+                             lastError=child.get("lastError", {"stage":"bootstrapPackages"}))
+            save_state(state_file, state)
+        task.result()
+
+
 def run_setup_installer(values: dict[str, Any], state: dict[str, Any], state_file: Path, args: argparse.Namespace) -> None:
     apply = args.yes and not args.dry_run
     command = installer_setup_command(values)
@@ -2372,13 +2412,21 @@ def main() -> int:
         if args.step in {"init-nodes", "all"} and should_run("initNodes"):
             run_init_nodes(values, state, state_file, node_init_values_file, args)
 
-        if args.step in {"bootstrap-packages", "setup-installer", "all"} and should_run("bootstrapPackages"):
-            run_bootstrap_packages(values, state, state_file, args)
+        prepare = args.step in {"bootstrap-packages", "setup-installer", "all"}
+        if (prepare and args.yes and not args.dry_run and get(values, "installerHost.demoMinioMasterID", None)
+                and should_run("setupInstaller") and should_run("bootstrapPackages")):
+            parallel_demo_prepare(values, validated_nodes, state, state_file, args)
+        elif prepare:
+            if should_run("setupInstaller"):
+                prepare_demo_disk(values, validated_nodes, state, state_file, args)
+            if should_run("bootstrapPackages"):
+                run_bootstrap_packages(values, state, state_file, args)
 
         if args.step in {"setup-installer", "all"} and should_run("setupInstaller"):
             run_setup_installer(values, state, state_file, args)
 
         if args.step in {"install-global", "all"} and should_run("installGlobal"):
+            prepare_demo_disk(values, validated_nodes, state, state_file, args, verify=True)
             run_install_global(values, state, state_file, platform_values_file, args)
             if args.yes and not args.dry_run:
                 access_file = write_platform_access_file(values, state_file)

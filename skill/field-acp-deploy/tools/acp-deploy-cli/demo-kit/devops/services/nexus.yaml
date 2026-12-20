@@ -1,0 +1,31 @@
+apiVersion: operator.alaudadevops.io/v1alpha1
+kind: Nexus
+metadata:
+  name: nexus
+  namespace: acp-java
+spec:
+  helmValues:
+    hostPath: /srv/acp-java/nexus
+    secret:
+      nexusAdminSecret:
+        enabled: true
+        existingSecret: nexus-password
+        secretKey: password
+      nexusSecret:
+        enabled: false
+    service:
+      nexus:
+        enabled: true
+        nodePort: 30081
+        type: NodePort
+    statefulset:
+      container:
+        resources:
+          limits:
+            cpu: '2'
+            memory: 4Gi
+          requests:
+            cpu: 250m
+            memory: 2Gi
+      nodeSelector:
+        kubernetes.io/hostname: __A__

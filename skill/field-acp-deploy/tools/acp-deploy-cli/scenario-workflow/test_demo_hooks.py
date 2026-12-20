@@ -11,12 +11,14 @@ import scenario_workflow as flow
 
 class DemoHooks(unittest.TestCase):
     def test_allocation_and_overlap(self):
-        for enabled, fail in [(True, False), (False, False), (True, True)]:
+        for enabled, fail, combined in [(True, False, False), (False, False, False), (True, True, False), (True, True, True)]:
             with self.subTest(enabled=enabled), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
                 (root / ".configured").touch()
                 run = "demo-20261215-120000-abcd"
                 spec = flow.validate_spec({"workflowKind": "scenario-workflow", "acpVersion": "4.4.2"}, run)
+                if combined:
+                    spec["demoModules"] = ["container","devops"]
                 job = root / "global-orchestrator/jobs" / run
                 job.mkdir(parents=True)
                 folder = root / "submissions" / run
@@ -36,6 +38,10 @@ class DemoHooks(unittest.TestCase):
                         self.assertEqual(state["stages"]["deploy-global"]["status"], "success")
                         self.assertEqual(state["stages"]["deploy-demo"]["status"], "running")
                         self.assertNotIn("--background", cmd)
+                        self.assertEqual("devops/demo.py" in cmd[2],combined)
+                        if combined:
+                            report=dict(status="PASS",run=run,steps={"devops.delivery":{"url":"http://192.0.2.1:30085/"}})
+                            (folder / "module-status.json").write_text(json.dumps(report))
                         if fail:
                             return 1
                         (folder / "acceptance.json").write_text(json.dumps(dict(

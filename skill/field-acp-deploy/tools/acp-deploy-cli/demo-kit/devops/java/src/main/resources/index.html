@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Java 发布看板 · ACP DevOps</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e7f1ff;background:#091322;font:16px/1.6 system-ui,sans-serif}main{max-width:1024px;margin:auto;padding:6vh 5vw}header,footer,.split{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}header{border-bottom:1px solid #2d4058;padding-bottom:22px}b{color:#62e8ca}code,small{font:14px monospace;color:#9fb7d7}h1{font-size:clamp(34px,6vw,64px);line-height:1.2;letter-spacing:-.04em;margin:1em 0 .2em}p{color:#a9bed8}article{padding:26px;border:1px solid #2d435d;border-radius:18px;background:#101f34;margin:28px 0}strong{display:block;font-size:22px;margin:5px 0;overflow-wrap:anywhere}ol{padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(124px,1fr));gap:8px}li{background:#172c44;border-radius:10px;padding:15px 12px}li span{font-size:13px;color:#a9bed8;display:block}button{border:0;border-radius:10px;color:#06202a;background:#60e4c7;padding:13px 22px;font:bold 16px system-ui;cursor:pointer}button:hover{background:#a2fbea}output{color:#73e5ce}footer{color:#92aac9;font-size:13px}
+</style>
+<main><header><b>◆　ACP　/　DevOps</b><code id="state">正在连接 Java 服务</code></header>
+<h1>Java 发布看板</h1><p>提交一次代码，查看这次发布带来的变化。</p>
+<article class="split"><div><small>运行版本</small><strong id="version">—</strong></div><div><small>Git 提交</small><strong id="commit">—</strong></div><button id="probe">发起请求 ↗</button><output id="result" aria-live="polite">点击按钮调用 Java 接口</output></article>
+<h2>交付流程</h2><ol><li><small>01</small><strong>GitLab</strong><span>拉取源代码</span></li><li><small>02</small><strong>Maven</strong><span>Nexus 依赖 · 测试</span></li><li><small>03</small><strong>SonarQube</strong><span>质量检查</span></li><li><small>04</small><strong>Buildah</strong><span>构建并推送 Harbor</span></li><li><small>05</small><strong>ACP</strong><span>滚动发布</span></li></ol>
+<footer>版本数据来自当前运行的容器 <code>GET /version　·　GET /api/hello</code></footer></main>
+<script>
+const el=id=>document.getElementById(id);
+async function read(path){const r=await fetch(path,{cache:'no-store'});if(!r.ok)throw Error(r.status);return r.json()}
+read('/version').then(v=>{el('version').textContent='v'+v.version;el('commit').textContent=v.commit.slice(0,8);el('commit').title=v.commit;el('state').textContent='● Java 服务在线'}).catch(()=>el('state').textContent='版本读取失败');
+el('probe').onclick=async()=>{try{const v=await read('/api/hello');el('result').textContent=v.message+' · 本实例第 '+v.count+' 次请求'}catch{el('result').textContent='请求失败，请重试'}};
+</script></html>

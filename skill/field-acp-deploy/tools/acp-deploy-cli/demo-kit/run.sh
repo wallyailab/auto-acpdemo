@@ -1,3 +1,3 @@
 #!/bin/bash
 set -eu
-exec bash "$(dirname "$0")/devops/run.sh" "$@"
+exec python3 "$(dirname "$0")/devops/demo.py" "$@"

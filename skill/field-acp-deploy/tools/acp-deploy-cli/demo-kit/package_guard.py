@@ -118,6 +118,30 @@ def expected_version(name, inventory=None):
     return (inventory or Inventory(DEFAULT_VERSION)).select(name, name, [])[0]
 
 
+def inventory_command():
+    """Only send fields used by package_actions across the SSH link."""
+    import shlex
+    script = """
+import json,subprocess
+def get(*args):
+    return json.loads(subprocess.check_output(['kubectl','get',*args,'-o','json']))
+product=get('productbase','base')
+modules=get('moduleinfo')['items']
+csvs=get('csv','-A','-l','!olm.copiedFrom')['items']
+print(json.dumps([
+    dict(status=dict(artifacts=[dict(name=a['name'],channels=a.get('channels',[]))
+        for a in product['status']['artifacts']])),
+    dict(items=[dict(metadata=dict(labels=m['metadata'].get('labels',{})),
+        spec=dict(version=m['spec'].get('version')),status=dict(
+            phase=m.get('status',{}).get('phase',m.get('status',{}).get('status')),
+            conditions=m.get('status',{}).get('conditions',[]))) for m in modules]),
+    dict(items=[dict(metadata=dict(name=c['metadata']['name'],labels=c['metadata'].get('labels',{})),
+        status=dict(phase=c.get('status',{}).get('phase'))) for c in csvs])
+]))
+"""
+    return "python3 -c " + shlex.quote(script)
+
+
 def package_actions(names, productbase, moduleinfos, csvs, cluster="global", *,
                     inventory=None, specs=None, selections=None):
     inventory = inventory or Inventory(DEFAULT_VERSION)
@@ -167,6 +191,12 @@ def package_actions(names, productbase, moduleinfos, csvs, cluster="global", *,
         matches = [c for c in channels if str(c.get("tag","")).lstrip("v") == version.lstrip("v")]
         if not matches:
             matches = [c for c in channels if not c.get("tag") and (c.get("default") or len(channels) == 1)]
+        # Only explicitly pinned, separately shipped packages can fill a stale catalog.
+        if (not matches and spec.get("pinnedDevOps") and not core and inventory.indexed
+                and archive and archive == pinned(name, inventory)
+                and all(c.get("tag") for c in channels)):
+            actions[name] = "upload"
+            continue
         if not matches and not channels and (core or name in inventory.catalog or spec.get("version")):
             # Some Core entries are only exposed via ModulePlugin or PackageManifest.
             actions[name] = "catalog"

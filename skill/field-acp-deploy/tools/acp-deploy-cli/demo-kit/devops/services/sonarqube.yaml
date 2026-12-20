@@ -1,0 +1,33 @@
+apiVersion: operator.alaudadevops.io/v1alpha1
+kind: Sonarqube
+metadata:
+  name: sonarqube
+  namespace: acp-java
+spec:
+  helmValues:
+    nodeSelector:
+      kubernetes.io/hostname: __A__
+    resources:
+      requests:
+        cpu: 100m
+    account:
+      adminPasswordSecretName: sonarqube-root-password
+    jdbcOverwrite:
+      enable: true
+      jdbcSecretName: sonarqube-postgresql
+      jdbcUrl: jdbc:postgresql://sonarqube-postgresql:5432/sonarqube?socketTimeout=1500
+      jdbcUsername: sonarqube
+    persistence:
+      enabled: true
+      host:
+        nodeName: __A__
+        path: /srv/acp-java/sonarqube
+    postgresql:
+      enabled: false
+    prometheusExporter:
+      enabled: false
+    service:
+      name: sonarqube
+      nodePort: 30090
+      type: NodePort
+  externalURL: http://__A__:30090

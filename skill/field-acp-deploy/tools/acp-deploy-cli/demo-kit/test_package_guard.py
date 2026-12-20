@@ -88,11 +88,10 @@ class PackageGuardTests(unittest.TestCase):
                                     allocatable=dict(cpu="8", memory="16Gi"))) for i in range(2,6)]})
                 if cmd == "kubectl get pods -A -o json":
                     return '{"items":[]}'
-                if "get productbase" in cmd:
-                    return json.dumps(dict(status=dict(artifacts=[dict(name=n,channels=[dict(
-                        default=True,tag=g.expected_version(n),artifactStatus="Absent" if n in g.STORAGE else "Ready")]) for n in names])))
-                if cmd in ("kubectl get moduleinfo -o json","kubectl get csv -A -o json"):
-                    return '{"items":[]}'
+                if cmd == g.inventory_command():
+                    product=dict(status=dict(artifacts=[dict(name=n,channels=[dict(
+                        default=True,tag=g.expected_version(n),artifactStatus="Absent" if n in g.STORAGE else "Ready")]) for n in names]))
+                    return json.dumps([product,{"items":[]},{"items":[]}])
                 if "get secret" in cmd:
                     return '{"data":{"username":"dGVzdA==","password":"dGVzdA=="}}'
                 for n in names:

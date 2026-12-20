@@ -19,14 +19,6 @@ WEB = {
 
 KIT = Path(__file__).resolve().parent
 BUNDLE = KIT / "offline"
-DELIVERY = {
-    "docker.io/library/python:3.12-alpine": ("python.tar", "sha256:fbf2c61c22a913e496b04e7cba07834d2b927f92970b5d2b68fdb1f648773474"),
-    "docker.io/alpine/git:v2.47.2": ("git.tar", "sha256:0d9a3a551058dba37ea77757955d3e834442ccf8540783671cc25c0d97957894"),
-    "localhost/acp-demo/python-ci:3.12-coverage7.6.12": ("python-ci.tar", "sha256:e73d73d9c88509228f7bbcff39ac23fb4fd8fa80acf7da9e0895f0a850653894"),
-}
-CI = {ref:desc[1] for ref,desc in DELIVERY.items()}
-
-
 def catalog():
     return dict(WEB)
 
@@ -63,10 +55,6 @@ def payload(target, digest):
     if target in WEB and WEB[target]==digest:
         expected=json.loads((KIT/"offline-lock.json").read_text())[target]
         path=BUNDLE/(digest[7:]+".tar")
-    elif target in CI and CI[target]==digest:
-        name=DELIVERY[target][0]
-        path=KIT.parents[4]/"work/demo-cache"/name
-        expected=json.loads((KIT/"sha256.json").read_text())[name]
     else:
         raise ValueError("清单外镜像或摘要不匹配")
     if not path.is_file() or path.is_symlink():

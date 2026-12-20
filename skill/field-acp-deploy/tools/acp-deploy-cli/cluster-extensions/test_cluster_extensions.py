@@ -17,6 +17,16 @@ SPEC.loader.exec_module(MODULE)
 
 
 class ReadRetryTests(unittest.TestCase):
+    def test_json_capture_private_and_unmodified(self):
+        with patch.object(MODULE,"run_streaming_command") as run:
+            run.return_value.as_completed_process.return_value.returncode=0
+            MODULE.run_checked(["kubectl","get"],10,print_output=False,json_read=True)
+            self.assertFalse(run.call_args.kwargs["redact_capture"])
+            with self.assertRaises(ValueError):
+                MODULE.run_checked(["kubectl","get"],10,json_read=True)
+            MODULE.run_checked(["kubectl","get"],10,print_output=False)
+            self.assertTrue(run.call_args.kwargs["redact_capture"])
+
     def test_retry_json_read_only(self):
         from types import SimpleNamespace
         bad = SimpleNamespace(stdout='{"status":')

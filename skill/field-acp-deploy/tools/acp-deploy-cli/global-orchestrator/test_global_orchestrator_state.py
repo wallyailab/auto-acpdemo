@@ -58,6 +58,29 @@ class OrchestratorStateTests(unittest.TestCase):
             self.assertEqual(run_child.call_args.kwargs["env"]["ACP_EXTENSION_PASSWORD"], "existing-test-password")
             self.assertNotIn("password", config["platform"])
 
+    def test_parallel_prepare_joins_and_keeps_both_stages(self):
+        import threading
+        gate=threading.Barrier(2,timeout=3)
+        def disk(values,nodes,state,path,args):
+            gate.wait()
+            state["stages"]["prepareMinioDisk"]={"status":"success"}
+        def bootstrap(values,state,path,args):
+            gate.wait()
+            state["stages"]["bootstrapPackages"]={"status":"success"}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(MODULE,"prepare_demo_disk",disk), patch.object(
+                MODULE,"run_bootstrap_packages",bootstrap):
+            state={"valuesFile":"test","stages":{}}
+            MODULE.parallel_demo_prepare({},[],state,Path(tmp)/"state.json",None)
+            self.assertEqual(set(state["stages"]),{"prepareMinioDisk","bootstrapPackages"})
+
+    def test_parallel_prepare_fails_closed(self):
+        for failed in ("prepare_demo_disk","run_bootstrap_packages"):
+            with tempfile.TemporaryDirectory() as tmp, patch.object(MODULE,"prepare_demo_disk"), patch.object(
+                    MODULE,"run_bootstrap_packages"):
+                getattr(MODULE,failed).side_effect=RuntimeError("blocked")
+                with self.assertRaisesRegex(RuntimeError,"blocked"):
+                    MODULE.parallel_demo_prepare({},[],{"valuesFile":"test"},Path(tmp)/"state.json",None)
+
     def test_node_init_targets_deduplicates_same_ip_across_roles(self):
         values = {
             "ssh": {"username": "root", "port": 22, "keyFile": "~/.ssh/id_rsa"},

@@ -80,20 +80,14 @@ def preflight(version, manifest=None, *, delivery=False):
         core = yaml.safe_load((kit / f"core-{version}.json").read_text())
         if core["productVersion"] != "v" + version:
             raise ValueError("Core 版本不匹配")
+        bundled = {"metallb", "metallb-operator", "envoy-gateway-operator"}
+        if not bundled.issubset(core["components"]):
+            raise ValueError("Core 网络组件索引不完整")
+        expected.update(bundled)
         external = expected - set(core["components"])
         listed = {key for key in external if any(n.startswith(key + ".") and ".amd64." in n for n in names)}
         selected = exact_packages(names, listed, version)
-        selected.update({key: "" for key in external - listed})
-        selected.update({name: "" for name in expected if name in core["components"]})
-        packages = {}
-        for f in sorted(f for folder in ("templates", "devops/templates") for f in (kit / folder).glob("values-*.yaml")):
-            ext = yaml.safe_load(f.read_text())["extensions"]
-            item, = ext["operators"] + ext["plugins"]
-            name = item["name"]
-            if name in packages or name not in selected:
-                raise ValueError(f"扩展来源或名称不匹配: {name}")
-            packages[name] = selected[name]
-        if set(packages) != expected:
-            raise ValueError("交付套件扩展集合不完整")
-        result["packages"] = packages
+        if external != listed:
+            raise ValueError(f"交付套件扩展集合不完整: {sorted(external-listed)}")
+        result["packages"] = {key: selected.get(key, "") for key in expected}
     return dict(result, manifest=str(path))

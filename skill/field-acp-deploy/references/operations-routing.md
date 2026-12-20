@@ -8,7 +8,7 @@
 
 ## ACP 4.4.x 全套演示
 
-用户指定 quick-create-acp 4.4.2 并需要容器和 DevOps 全部演示时，先使用 [本地演示套件](../tools/acp-deploy-cli/demo-kit/devops/README.md)。已有本次运行 ID 时按阶段恢复，避免重复开机。检查 GitHub 读取权限、台账、平台状态和网络。交付前复核真实行为报告、流水线日志、扫描门禁和可达入口。完整 CI/CD 以 [delivery-live](../tools/acp-deploy-cli/demo-kit/devops/delivery/README.md) 为准，核对 GitLab 提交、质量门禁、制品、Harbor 摘要、实际部署和页面版本。acp-demo-delivery 仅验证基础连接。只要求创建平台时使用原场景。其他版本需要重新匹配清单与组件。
+用户指定 quick-create-democluster 4.4.2 并需要容器和 DevOps 全部演示时，先使用 [本地演示套件](../tools/acp-deploy-cli/demo-kit/devops/README.md)。已有本次运行 ID 时按阶段恢复，避免重复开机。检查 GitHub 读取权限、台账、平台状态和网络。交付前复核真实行为报告、流水线日志、扫描门禁和可达入口。完整 CI/CD 以 [Java 发布看板](../tools/acp-deploy-cli/demo-kit/devops/README.md) 为准，核对 GitLab 提交、质量门禁、制品、Harbor 摘要、实际部署和页面版本。只要求创建平台时使用原场景。其他版本需要重新匹配清单与组件。
 
 ## 新建 ACP
 
@@ -57,7 +57,7 @@
 - **业务集群**按 [Workload 流程](workload-cluster-workflow.md) 从 Global 继承 Kubernetes、CRI 和仓库策略，分别核对节点、入口和业务集群状态。
 - **扩展**先读 [能力依赖](capability-dependency-workflow.md) 和 [扩展流程](cluster-extensions-workflow.md)。按 cluster-extensions/catalog/extensions.yaml 中的类型和状态区分 ModuleInfo、Subscription 和仅上传项。按完整版本清单解析包，只有用户允许时才回退 Marketplace。
 - **Demo**按用户点名的功能选择，未指定范围时沿用表中默认项。自动展开子项并按 containerDemoIds 去重，不逐个询问资源。用 [选择表](demo-selection.md) 和 [目录](demo-catalog.yaml) 运行 demo-plan.py。4.4 按 [Demo 流程](../tools/acp-deploy-cli/demo-kit/container/deployment.md) 执行。容器资源交给 acp-container-demo-automation，demo-deploy.py 只编排服务暴露和 Gateway 路由。检查实际后端、外部地址与 HTTP 请求。
-- **DevOps**按 [4.4 操作说明](../tools/acp-deploy-cli/demo-kit/devops/runbook.md) 验证应用实例、迁移任务和实际行为。Operator 就绪不能替代应用或流水线验收。
+- **DevOps**按 [4.4 操作说明](../tools/acp-deploy-cli/demo-kit/devops/README.md) 验证应用实例、迁移任务和实际行为。Operator 就绪不能替代应用或流水线验收。
 - **平台 API 测试**按 [测试工具说明](../tools/acp-deploy-cli/acp-test/README.md) 生成测试配置、同步 Ares 镜像、运行测试并导出报告，区分工具退出状态和测试用例结果。
 - **对象存储**按 [ZOS 说明](ctyun-zos-openapi.md) 核对目标 bucket、区域和权限。
 - **清理**按[复盘与清理](operations-review.md)优先用 acp-cleanup/archive_runs.py 预览历史归档。可丢弃的产物用 acp-cleanup/cleanup_runtime.py 预览范围，明确要求清理后才加 --yes。远端释放需单独确认，按远端 description 的 owner/team/by 与 team_owner 核验归属，不能仅依赖本地台账。

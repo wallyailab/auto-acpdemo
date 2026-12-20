@@ -190,6 +190,7 @@ def run_command(
     secrets: list[str] | None = None,
     print_output: bool = True,
     cwd: Path | None = None,
+    json_read: bool = False,
 ) -> subprocess.CompletedProcess[str]:
     result = run_streaming_command(
         argv,
@@ -199,6 +200,7 @@ def run_command(
         cwd=cwd,
         secrets=secrets,
         print_output=print_output,
+        redact_capture=not json_read,
     )
     return result.as_completed_process()
 
@@ -211,10 +213,13 @@ def run_checked(
     secrets: list[str] | None = None,
     print_output: bool = True,
     cwd: Path | None = None,
+    json_read: bool = False,
 ) -> subprocess.CompletedProcess[str]:
-    result = run_command(argv, timeout, input_text=input_text, env=env, secrets=secrets, print_output=print_output, cwd=cwd)
+    if json_read and print_output:
+        raise ValueError("JSON reads must be private")
+    result = run_command(argv, timeout, input_text=input_text, env=env, secrets=secrets, print_output=print_output, cwd=cwd, json_read=json_read)
     if result.returncode != 0:
-        raise RuntimeError(f"命令执行失败({result.returncode})：{command_text(argv, secrets)}\n{result.stderr}")
+        raise RuntimeError(f"命令执行失败({result.returncode})：{command_text(argv, secrets)}\n{redact_text(result.stderr, secrets or [])}")
     return result
 
 
@@ -1069,7 +1074,7 @@ def kubectl_get_json(access: dict[str, Any], kubectl_args: list[str], timeout: i
     # Retry only a malformed read. Never replay apply/push or hide API errors.
     command = resource_command(access, kubectl_args + ["-o", "json"])
     for attempt in range(3):
-        result = run_checked(command, timeout, print_output=False)
+        result = run_checked(command, timeout, print_output=False, json_read=True)
         try:
             data = json.loads(result.stdout)
             break

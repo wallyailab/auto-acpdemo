@@ -1,289 +1,314 @@
-"""ACP 4.4.2 quick-create-acp companion. Run with --help."""
+"""Run independent demo branches against a verified Global job."""
+import fcntl
+from functools import partial
+import ipaddress
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import subprocess
 import sys
-from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import argparse,hashlib,ipaddress,json,os,re,shlex,shutil,subprocess as sp,sys,time,yaml
-from pathlib import Path
-import handoff
-from container import workload_tasks
-from devops.workflow import graph, NETWORK
-from threading import Lock
-from run_progress import exclusive
+import time
+import yaml
+
+HERE=Path(__file__).resolve().parent
+KIT=HERE.parent
+CLI=KIT.parent
+sys.path.insert(0,str(KIT))
+from batches import transport
+from run_progress import read, write
 from scheduler import execute
-from batches import parallel
-from concurrent.futures import ThreadPoolExecutor
-kit=Path(__file__).resolve().parent
-base=kit.parents[1]
-root=base.parents[3]
-cache=root/'work/demo-cache'
-ns='acp-demo-workloads'
-py=sys.executable
-os.umask(0o077)
-def read(p):return json.loads(p.read_text())
-def check(cond,message):
-    if not cond:raise ValueError(message)
-def remote(ip,cmd,data=None,quiet=False):
-    proc=sp.run(['ssh','-o','ConnectTimeout=12','-o','BatchMode=yes','-o','IdentitiesOnly=yes','-o','StrictHostKeyChecking=accept-new','-o','UserKnownHostsFile='+str(out/'hosts'),'-i',str(Path.home()/'.ssh/id_rsa'),'root@'+ip,cmd],input=data,stdout=sp.PIPE if quiet else None,check=True)
-    return proc.stdout
-def master(*args,**kw):return remote(ip['MASTER'],*args,**kw)
-def call(*cmd,**kw):return sp.run(cmd,cwd=out,check=True,**kw)
-def render(write=True):
-    check(yaml.safe_load((job/'spec.yaml').read_text())['acpVersion']=='4.4.2','ACP version mismatch')
-    rows=read(job/'instances-state.json')['instances']
-    vals=[str(ipaddress.IPv4Address(i['privateIP'])) for name in ('global-master','workload-master','workload-worker') for i in rows if i['groupKey']==name and i['lifecycle']=='running']
-    check(len(rows)==len(set(vals))==5 and [sum(i['groupKey']==r for i in rows) for r in ('global-master','workload-master','workload-worker')]==[1,1,3],'expected 1+1+3')
-    ip.update(zip(['GLOBAL','MASTER','A','B','C'],vals))
-    if args.vip:
-        ip['VIP']=str(ipaddress.IPv4Address(args.vip))
-        check(ip['VIP'] not in vals,'VIP conflicts with node')
-    if not write:return
-    out.mkdir(exist_ok=True,parents=True)
-    (out/'sample').mkdir(exist_ok=True)
-    sources = [kit.parent/'templates', kit.parent/'container/workload', kit/'templates']
-    for f in (file for source in sources for file in sorted(source.iterdir())):
-        if not f.is_file():continue
-        t=f.read_text()
-        if f.name=='exposure.yaml' and not args.vip:
-            t=yaml.safe_dump_all(x for x in yaml.safe_load_all(t) if x['kind'] not in ['MetalLB','IPAddressPool','L2Advertisement'])
-        for k,v in dict(ip,OUT=str(out),RUN=run).items():t=t.replace('__'+k+'__',v)
-        check(not re.search(r'__[A-Z]+__',t),f.name)
-        if f.suffix=='.yaml':list(yaml.safe_load_all(t))
-        if f.suffix=='.py':compile(t,f.name,'exec')
-        target=out/("env.yaml" if f.name=="environment.yaml" else f.name) if f.name!='delivery.py' else out/'sample'/f.name
-        target.write_text(t)
-    shutil.copyfile(out/'env.yaml',out/'env.offline.yaml')
-    print(out,ip,flush=True)
-def cached(name):
-    f=cache/name
-    check(f.is_file() and hashlib.sha256(f.read_bytes()).hexdigest()==read(kit.parent/'sha256.json')[name],'missing or invalid '+str(f))
-    return f
-def prepare():
-    cached('python.jar')
-    def node(k):
-        host=ip[k]
-        remote(host,'bash -s -- '+('master' if k=='MASTER' else 'worker'),(out/'disk.sh').read_bytes())
-        if k=='MASTER':return
-        remote(host,(out/'install-python.sh').read_text(),cached('python.jar').read_bytes())
-    with ThreadPoolExecutor(3) as pool:list(pool.map(node,['MASTER','A','B','C']))
-def inventory(full=True):
-    from package_guard import expected_version, package_actions
-    expected = check_packages()
-    if not full:
-        expected = {key: value for key,value in expected.items() if key not in NETWORK}
-    def query(node, resource):
-        return json.loads(remote(node, "kubectl get " + resource + " -o json", quiet=True))
-    product = query(ip["GLOBAL"],"productbase base")
-    modules = query(ip["GLOBAL"],"moduleinfo")["items"]
-    actions = package_actions([n for n in expected if n != "application-services-core"], product,
-                              modules,query(ip["MASTER"],"csv -A")["items"], "workload-1")
-    actions.update(package_actions(["application-services-core"],product,modules,[], "global"))
-    (out/"package-actions.json").write_text(json.dumps(actions, indent=2))
-    vals = {}
-    for f in sorted(out.glob('values-*.yaml')):
-        values = yaml.safe_load(f.read_text())
-        ext = values['extensions']
-        item, = ext['plugins'] + ext['operators']
-        name = item['name']
-        if not full and name in NETWORK:continue
-        vals[name] = expected[name]
-        if actions[name] != "upload":
-            item.update(packagePath="", push={"enabled":False})
-            if ext["plugins"]:
-                item["version"] = expected_version(name)
-            elif name == "envoy-gateway-operator":
-                item["startingCSV"] = name + "." + expected_version(name)
-        else:
-            item["packagePath"] = "/root/acp-extensions/" + vals[name]
-        if ext['plugins'] and actions[name] == 'upload':
-            item['version'] = vals[name].split('.amd64.')[-1][:-4]
-        f.write_text(yaml.safe_dump(values))
-    check(vals == expected, 'rendered packages differ from preflight')
-    cmd=[py,'package-resolver/package_resolver.py','--manifest','../../references/acp-4.4.2-package-manifest.txt','--resolve','--output',str(out/'resolution.json')]
-    for key, archive in vals.items():
-        if actions[key]=="upload":cmd+=['--archive',archive]
-    data=[]
-    if "upload" in actions.values():
-        sp.run(cmd,cwd=base,check=True,stdout=sp.DEVNULL)
-        data=read(out/'resolution.json')['archives']
-    locations = {x['archive']:[x['listingUrl'],x['url']] for x in data}
-    (out/'package-paths.json').write_text(json.dumps(locations))
-    return actions, vals
+from devops.pipeline import manifests
+from devops.workflow import graph, APPS, TOOLS
+from devops.extensions import Extensions
+from devops.catalog import catalog
 
 
-def installers(full):
-    # Serialize archive staging and Violet writes on the shared Global host.
-    # Each extension uses its own manifest, state file and readiness probes.
-    upload_lock = Lock()
-    prepared = {}
-    def inspect():
-        actions, vals = inventory(full)
-        if set(vals) != {n[4:] for n in graph(full) if n.startswith("ext.")}:
-            raise ValueError("扩展与部署计划不匹配")
-        prepared.update(actions=actions, vals=vals)
+def source(*parts):
+    code=''
+    for part in parts:
+        body=(HERE/(part+'.py')).read_text().split('if __name__')[0]
+        code+='\n'.join(line for line in body.splitlines() if not line.startswith(('from connect import','from gitlab import')))+'\n'
+    return code
 
-    def install(name):
-        action = prepared["actions"][name]
-        if name == "metallb-operator" or action == "installed":
+
+def remote_source():
+    return source('connect','gitlab','triggers','hook','schedule')
+
+
+def heavy_limit(summary):
+    usage=[int(v) for v in re.findall(r"(?m)^\s*(?:cpu|memory)\s+\S+\s+\((\d+)%\)",summary)]
+    peak=max(usage,default=100)
+    return 1 if peak>=95 else 2 if peak>=85 else 4
+
+
+def run_container(run, managed):
+    cmd=[sys.executable,'-u',str(KIT/'container/quick_demo.py'),
+         'status' if managed else 'deploy','--run-id',run]
+    if managed:
+        status=json.loads(subprocess.check_output(cmd,cwd=CLI,text=True))
+        if status.get('acceptance')!='PASS':
+            raise RuntimeError('已由任务管理器接管，容器验收未通过')
+    else:
+        subprocess.run(cmd+['--yes'],cwd=CLI,check=True)
+    receipt=read(CLI/'submissions'/run/'acceptance.json')
+    if receipt.get('run')!=run or receipt.get('status')!='PASS' or not receipt.get('url'):
+        raise RuntimeError('容器验收记录不完整')
+    print('容器 Demo 已就绪',receipt['url'],flush=True)
+    return receipt['url']
+
+
+class Cluster:
+    def __init__(self,run,folder,container):
+        self.run,self.folder,self.container=run,folder,container
+        job=CLI/'global-orchestrator/jobs'/run
+        self.values=yaml.safe_load((job/f'global-values-{run}.yaml').read_text())
+        self.master=self.values['installerHost']['ip']
+        rows=read(job/'instances-state.json')['instances']
+        self.workers=sorted(r['privateIP'] for r in rows if r['instanceName'].startswith('global-worker'))
+        if ([r['privateIP'] for r in rows if r['instanceName'].startswith('global-master')]!=[self.master]
+                or len(self.workers)!=4 or len(set(self.workers+[self.master]))!=5):
+            raise RuntimeError('Global 节点台账不匹配')
+        for ip in self.workers+[self.master]:
+            ipaddress.IPv4Address(ip)
+        a,b,c,d=self.workers
+        self.registry=self.master+':11443'
+        self.git='http://'+c+':30083'
+        self.harbor=b+':30082'
+        self.nexus='http://'+a+':30081'
+        self.sonar='http://'+a+':30090'
+        self.pipeline,self.runobj=manifests(self.registry,self.git,self.harbor,d,'main')
+        self.ext=Extensions(self)
+        self.next_probe=0
+
+    def capacity(self):
+        if time.monotonic()>=self.next_probe:
+            try:
+                self.limit=heavy_limit(self.ssh("kubectl describe nodes | grep -E '^[[:space:]]+(cpu|memory)[[:space:]]+' || true"))
+            except subprocess.SubprocessError:
+                self.limit=1
+            self.next_probe=time.monotonic()+45
+        return self.limit
+
+    def ssh(self,cmd,payload='',host=None):
+        args=['ssh','-o','BatchMode=yes','-o','ConnectTimeout=20','-i',
+              str(Path(self.values.get('ssh',{}).get('keyFile') or '~/.ssh/id_rsa').expanduser()),
+              'root@'+(host or self.master),cmd]
+        return subprocess.check_output(args,input=payload,text=True,timeout=2100).strip()
+
+    def python(self,code,payload):
+        return self.ssh('python3 -c '+shlex.quote(code),json.dumps(payload))
+
+    def provision(self,*args):
+        self.python(source('services/database')+(HERE/'provision.py').read_text(),args)
+
+    def project(self):
+        if set(self.ssh('kubectl get nodes -o name | cut -d/ -f2').split())!=set([self.master,*self.workers]):
+            raise RuntimeError('集群节点与台账不匹配')
+        doc=yaml.safe_load((KIT/'templates/project.yaml').read_text())
+        doc['spec']['clusters'][0]['name']='global'
+        self.ensure(doc,'project.auth.alauda.io')
+
+    def ensure(self,doc,kind):
+        cmd='kubectl get '+kind+' '+doc['metadata']['name']+' --ignore-not-found -o json'
+        current=self.ssh(cmd)
+        if not current:
+            self.ssh('kubectl create -f -',json.dumps(doc))
             return
-        if action == "upload":
-            with upload_lock:
-                for step in ("stage", "push"):
-                    call(py, "run_extension.py", name, step)
-                archive = shlex.quote("/root/acp-extensions/" + prepared["vals"][name])
-                remote(ip["GLOBAL"], "rm -f -- " + archive)
-                from devops.workflow import TOOLS
-                if name in TOOLS:
-                    items = [x for x in read(out/"bundles.json")["items"]
-                             if x["metadata"]["labels"]["cpaas.io/operator"] == name]
-                    check(len(items) == 2, name)
-                    master("python3 -c " + shlex.quote((out/"bind.py").read_text()), json.dumps(dict(items=items)).encode())
-        for phase in ("apply", "wait", "verify"):
-            call(py, "run_extension.py", name, phase)
-    actions = {"shared.inventory": inspect}
-    for key in graph(full):
-        if key.startswith("ext."):
-            actions[key] = lambda name=key[4:]: install(name)
-    return actions
+        obj=json.loads(current)
+        if kind=='namespace':
+            ok=obj['metadata'].get('labels',{}).get('cpaas.io/project')=='acp-demo-project'
+        else:
+            ok=any(i['name']=='global' for i in obj['spec']['clusters'])
+        if not ok:
+            raise RuntimeError('现有项目或命名空间归属不匹配')
+
+    def workspace(self):
+        doc=yaml.safe_load((KIT/'templates/namespace.yaml').read_text())
+        doc['metadata']['name']='acp-java'
+        self.ensure(doc,'namespace')
+
+    def storage(self):
+        if not self.container and not self.ssh('kubectl get sc topolvm --ignore-not-found -o name'):
+            for step in [('operators','topolvm-operator'),('storage',),('default',)]:
+                subprocess.run([sys.executable,str(KIT/'container/global-demo.py'),self.run,*step],
+                               cwd=CLI,env=dict(os.environ,ACP_JAVA_STORAGE_ONLY='1'),check=True)
+        self.ssh("""set -e
+for i in $(seq 1 180); do
+ if kubectl get storageclass topolvm -o jsonpath='{.provisioner}' | grep -qx topolvm.cybozu.com &&
+ kubectl -n nativestor-system wait --for=condition=Ready storagecluster/topolvm --timeout=5s >/dev/null; then exit 0; fi
+ sleep 10
+done
+exit 1""")
+
+    def service(self,app):
+        spec=(HERE/'services'/(app+'.yaml')).read_text()
+        for label,host in zip('ABC',self.workers):
+            spec=spec.replace('__'+label+'__',host)
+        index,uid,dirs={'nexus':(0,200,['nexus']),'sonarqube':(0,1000,['sonarqube','sonarqube/data','sonarqube/logs',
+                       'sonarqube/temp','sonarqube/extensions','sonarqube/extensions/plugins','sonarqube/extensions/jdbc-driver']),
+                       'gitlab':(2,1000,['gitlab']),'harbor':(1,10000,['harbor/registry','harbor/trivy','harbor/jobservice'])}[app]
+        self.ssh('set -e; '+ '; '.join(f'test -d /srv/acp-java/{d} || install -d -m 770 -o {uid} -g {uid} /srv/acp-java/{d}' for d in dirs),
+                 host=self.workers[index])
+        self.provision('service',app,yaml.safe_load(spec))
+
+    def analyzer(self):
+        code=source('connect')+"""
+url=json.load(sys.stdin)
+call=client(url,read('sonarqube-root-password'))
+import time
+for attempt in range(37):
+    response=call('GET','/api/languages/list',expected=(200,401,503))
+    if response.status_code==200:
+        print('yes' if any(x['key']=='java' for x in response.json()['languages']) else 'no')
+        break
+    if attempt==36:raise RuntimeError('SonarQube authentication not ready')
+    time.sleep(5)
+"""
+        if self.python(code,self.sonar)=='yes':
+            return
+        self.ssh('bash -s -- '+self.nexus,(HERE/'analyzer.sh').read_text(),self.workers[0])
+        self.ssh('kubectl -n acp-java rollout restart deploy/sonarqube-sonarqube && kubectl -n acp-java rollout status deploy/sonarqube-sonarqube --timeout=900s')
+        if self.python(code,self.sonar)!='yes':
+            raise RuntimeError('Java 分析器未加载')
+
+    def connector(self,tool):
+        files={}
+        if tool=='git':
+            root=HERE/'java'
+            files={str(f.relative_to(root)):f.read_text() for f in root.rglob('*')
+                   if f.is_file() and 'target' not in f.parts and '.git' not in f.parts and f.suffix in ('','.xml','.java','.html')}
+        self.python(remote_source()+"""
+tool,git,harbor,maven,scan,files=json.load(sys.stdin)
+name='java-'+tool
+if tool=='k8s':
+    release()
+elif not kub('get','connector',name,'--ignore-not-found','-o','name'):
+    if tool=='git':seed(git,files)
+    if tool=='harbor':registry('http://'+harbor)
+    if tool=='maven':nexus(maven)
+    if tool=='sonarqube':sonar(scan)
+kub('wait','--for=condition=Ready','connector/'+name,'--timeout=300s')
+""",[tool,self.git,self.harbor,self.nexus,self.sonar,files])
+
+    def registry_hosts(self):
+        for node in [self.master,*self.workers]:
+            self.ssh('bash -s -- '+self.harbor,(HERE/'registry.sh').read_text(),node)
+
+    def publish(self):
+        code=source('connect','gitlab')+'\nimport sys\nconnect=sys.modules[__name__]\n'
+        code+=source('publish_catalog').replace('import connect\n','')
+        self.python(code+'\npublish(*json.load(sys.stdin))',[self.git,catalog(self.pipeline,self.runobj)])
+        self.ssh("""set -e
+for i in $(seq 1 60);do
+ events=$(kubectl -n artifacthub-shim-system get events --field-selector involvedObject.name=java-catalog,reason=RepositorySourceReady -o jsonpath='{.items[*].message}')
+ if echo "$events"|grep -q java-tasks && echo "$events"|grep -q java-pipelines;then exit 0; fi
+ sleep 5
+done
+exit 1""")
+
+    def deliver(self):
+        revision=self.python(remote_source()+"""
+git,registry_url,pipeline,run=json.load(sys.stdin)
+api=gitlab(git)
+project=api('GET','/projects/root%2Fjava-board')['id']
+if not kub('get','pvc','maven-cache','--ignore-not-found','-o','name'):
+    apply(resource('PersistentVolumeClaim','maven-cache',spec=dict(accessModes=['ReadWriteOnce'],storageClassName='topolvm',resources=dict(requests=dict(storage='2Gi')))))
+configure(run,project)
+hook(api,project)
+schedule(run,registry_url)
+kub('apply','-f','-',obj=pipeline)
+print(api('GET','/projects/'+str(project)+'/repository/branches/main')['commit']['id'])
+""",[self.git,self.registry,self.pipeline,self.runobj]).splitlines()[-1]
+        if not re.fullmatch('[a-f0-9]{40}',revision):
+            raise ValueError('Git 提交号异常')
+        if not self.ssh('kubectl -n acp-java get deploy java-board --ignore-not-found -o name'):
+            self.ssh('kubectl create -f -',(HERE/'board.yaml').read_text().replace('__HARBOR__',self.harbor))
+        receipt=read(self.folder/'java-acceptance.json')
+        url='http://'+self.workers[2]+':30085/'
+        if receipt.get('run')==self.run and receipt.get('commit')==revision and receipt.get('status')=='PASS':
+            live=self.ssh('curl -fsS --max-time 8 '+url+'version || true')
+            if live and json.loads(live).get('commit')==revision:
+                print('复用已验收 Java 发布',url,flush=True)
+                return url
+        self.runobj['spec']['params'][0]['value']=revision
+        name=self.ssh('kubectl create -f - -o name',json.dumps(self.runobj))
+        print(name,flush=True)
+        self.ssh('kubectl -n acp-java wait --for=condition=Succeeded --timeout=30m '+shlex.quote(name))
+        if json.loads(self.ssh('curl -fsS '+url+'version'))['commit']!=revision:
+            raise RuntimeError('页面版本与 GitLab 不一致')
+        write(self.folder/'java-acceptance.json',dict(run=self.run,status='PASS',url=url,commit=revision,pipelineRun=name))
+        print('Java Demo 已就绪',url,flush=True)
+        return url
 
 
-def extensions():
-    actions = installers(True)
-    tasks = {k: [d for d in deps if d in actions] for k, deps in graph().items() if k in actions}
-    execute(tasks, actions, out/"extensions-status.json", run)
+def actions(cluster, steps, managed):
+    c=cluster
+    operations={'workspace':c.workspace, 'inventory':c.ext.inventory, 'storage':c.storage,
+                'postgres':partial(c.provision,'database','demo-pg'),
+                'java.analyzer':c.analyzer,'registry':c.registry_hosts,
+                'catalog':c.publish,'devops.delivery':c.deliver,
+                'connectors':lambda: c.ssh('kubectl -n acp-java get connector '+' '.join('java-'+k for k in TOOLS))}
+    if c.container:
+        operations['container.verify']=partial(run_container,c.run,managed)
+    for app in APPS:
+        operations[app]=partial(c.service,app)
+    for app in ('gitlab','harbor'):
+        operations['redis.'+app]=partial(c.provision,'database','demo-'+app)
+    for tool in TOOLS:
+        operations['connector.'+tool]=partial(c.connector,tool)
+    for key in steps:
+        if key.startswith('ext.'):
+            operations[key]=partial(c.ext.install,key[4:])
+    return operations
 
 
-def apply(file):master('kubectl apply -f -',(out/file).read_bytes())
-def workspace():
-    remote(ip['GLOBAL'],'kubectl apply -f -',(out/'project.yaml').read_bytes())
-    remote(ip['GLOBAL'],"kubectl get project.auth.alauda.io acp-demo-project -o name")
-    apply('namespace.yaml')
-    master('python3 -' + (' --devops-only' if args.devops_only else ''),(out/'volumes.py').read_bytes())
+def deploy(run, container=True, status=False):
+    if not re.fullmatch('[a-z0-9-]+',run):
+        raise ValueError('任务号无效')
+    job=CLI/'global-orchestrator/jobs'/run
+    spec=yaml.safe_load((job/'spec.yaml').read_text())
+    if (spec.get('scenarioKey') or spec.get('scenario',{}).get('key'))!='quick-create-democluster' or spec['acpVersion'].lstrip('v')!='4.4.2':
+        raise ValueError('仅支持 4.4.2 默认单集群任务')
+    folder=CLI/'submissions'/run
+    report=folder/'module-status.json'
+    if status:
+        print(json.dumps(read(report) or dict(run=run,status='NOT_RUN'),ensure_ascii=False,indent=2))
+        return
+    state=read(job/'job-state.json')
+    stages=state.get('stages',{})
+    phase=stages.get('deploy-demo',{}).get('status')
+    in_job=(state['status']=='running' and phase=='running' and
+            stages.get('collect-summary',{}).get('status')=='success' and
+            spec.get('demoModules')==['container','devops'] and container)
+    if not in_job and state['status']!='success':
+        raise ValueError('平台尚未验收')
+    os.umask(0o077)
+    folder.mkdir(parents=True,exist_ok=True)
+    with (folder/'modules.lock').open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        transport(folder)
+        c=Cluster(run,folder,container)
+        c.project()
+        steps=graph(container)
+        ops=actions(c,steps,phase=='success')
+        def reconcile(name):
+            # Re-read the cluster, never repeat a push or approve a different version.
+            fresh=Extensions(c)
+            fresh.inventory()
+            fresh.install(name,reconcile=True)
+        recover={k:partial(reconcile,k[4:]) for k in steps if k.startswith('ext.')}
+        recover['inventory']=c.ext.inventory
+        if container and in_job:
+            def resume_container():
+                receipt=read(folder/'acceptance.json')
+                if receipt.get('run')!=run or receipt.get('status')!='BLOCKED':
+                    raise RuntimeError('无法确认容器任务归属或状态')
+                return run_container(run,False)
+            recover['container.verify']=resume_container
+        execute(steps,ops,report,run,workers=6,capacity=c.capacity,recover=recover)
 
-def services():
-    k='kubectl -n '+ns+' '
-    configs = {name:yaml.safe_load((out/(name+'.yaml')).read_text()) for name in ('gitlab','harbor','sonarqube')}
-    # Process credentials only on the workload master. Never persist rendered Secret data locally.
-    master('python3 -c '+shlex.quote((out/'db.py').read_text()),json.dumps(configs).encode())
-    apply('nexus.yaml')
-    def rollout(dep):
-        master(k+'wait --for=create deploy/'+dep+' --timeout=300s && '+k+'rollout status deploy/'+dep+' --timeout=900s')
-    deps = ['sonarqube-sonarqube','gitlab-webservice-default','harbor-core','harbor-jobservice','harbor-registry']
-    parallel([lambda dep=dep: rollout(dep) for dep in deps] + [
-        lambda: master(k+'wait --for=create sts/nexus-nxrm-ha --timeout=300s && '+k+'rollout status sts/nexus-nxrm-ha --timeout=600s')])
-
-def tekton():
-    if not master('kubectl get tektonconfig config --ignore-not-found -o name',quiet=True).strip():apply('tekton.yaml')
-    master('kubectl wait --for=condition=Ready tektonconfig/config --timeout=600s')
-
-def seed():
-    master('for i in $(seq 1 100); do curl -fsS --max-time 5 http://'+ip['A']+':30090/api/system/status | grep -q UP && exit 0; sleep 5; done; exit 1')
-    master('python3 -',(out/'sonar-setup.py').read_bytes())
-    result=master('python3 -',(out/'devcheck.py').read_bytes(),True)
-    (out/'devcheck.log').write_bytes(result)
-    print(result.decode())
-    for match in [b'"valid":true',b'nexus artifact match True',b'harbor project 200 health healthy']:check(match in result,'service check failed')
-    git=master("kubectl -n "+ns+" exec -i deploy/gitlab-webservice-default -c webservice -- sh -c 'cd /srv/gitlab && bin/rails runner -'",(out/'gitlab-demo.rb').read_bytes(),True)
-    (out/'gitlab-check.log').write_bytes(git)
-    check(b'root/acp-demo' in git and re.search(rb'[0-9a-f]{40}',git),'no GitLab commit')
-def secret(name,key):
-    return master("kubectl -n "+ns+" get secret "+name+" -o jsonpath='{.data."+key+"}' | base64 -d",quiet=True)
-
-def smoke():
-    apply('pipeline.yaml')
-    master('kubectl -n '+ns+' wait --for=condition=Succeeded pipelinerun/acp-demo-delivery-03 --timeout=420s')
-def push():
-    shutil.copy2(cached('crane'),out/'crane')
-    with (out/'harbor-check.log').open('w') as log:
-        call('bash','harbor-test.sh',input=secret('harbor-password','HARBOR_ADMIN_PASSWORD'),stdout=log,stderr=sp.STDOUT)
-def local_scan():
-    shutil.copy2(cached('scanner.jar'),out/'scanner.jar')
-    check(os.environ.get('JAVA_HOME'),'JAVA_HOME required')
-    with (out/'scan.log').open('w') as log:
-        call(py,'scan.py',env=dict(os.environ,DEMO_SONAR=secret('sonarqube-root-password','password').decode()),stdout=log,stderr=sp.STDOUT)
-def scan():
-    import io,tarfile
-    data=io.BytesIO()
-    with tarfile.open(fileobj=data,mode='w') as archive:
-        for path in [cached('scanner.jar'),out/'scanner.yaml',out/'sample/delivery.py']:
-            archive.add(path,arcname=path.name)
-    result=master('python3 -c '+shlex.quote((out/'cluster-scan.py').read_text()),data.getvalue(),True)
-    (out/'scan.log').write_bytes(result)
-    check(b'EXECUTION SUCCESS' in result,'see scan.log')
-def health():
-    result=master('python3 -',(out/'health.py').read_bytes(),True)
-    (out/'devops-evidence.json').write_bytes(result)
-    print(result.decode())
-def verify():
-    workload_tasks.verify(sys.modules[__name__])
-
-def report(folder):
-    workload_tasks.report(folder,check)
-
-def delivery():
-    sp.run(['bash',kit/'delivery/run_pipeline.sh',run],check=True)
-def access():
-    sp.run([py,kit/'delivery/access.py',run],check=True)
-def check_packages():
-    sys.path.insert(0,str(base))
-    from acp_deploy_common.series_plan import preflight
-    return preflight("4.4.2", delivery=True)["packages"]
-
-def create():
-    import tempfile
-    with tempfile.TemporaryDirectory(dir=base, prefix=".submission-") as folder:
-        spec=Path(folder)/"spec.yaml"
-        spec.write_text((kit/'templates/scenario.yaml').read_text().replace('__RUN__',run))
-        sp.run([py,'deployment-job/deployment_job_manager.py','start','--spec',str(spec.relative_to(base)),'--workflow-kind','scenario-workflow','--run-id',run,'--yes'],cwd=base,check=True,stdout=sp.DEVNULL)
-    while True:
-        state=read(job/'job-state.json')['status']
-        if state=='success':return
-        check(state not in ('failed','error','blocked','cancelled'),state)
-        time.sleep(30)
-def deploy_modules(full=True, apps_only=False):
-    tasks = graph(full, apps_only)
-    actions = {
-        "shared.prepare": prepare, "shared.extensions": extensions, "shared.workspace": workspace,
-        "container.apps" if full else "container.backend": lambda: workload_tasks.deploy(sys.modules[__name__], full),
-        "container.verify": verify, "devops.services": services, "devops.tekton": tekton,
-        "devops.seed": seed, "devops.push": push, "devops.smoke": smoke, "devops.health": health,
-        "devops.delivery": delivery, "devops.access": access,
-    }
-    if not apps_only:
-        actions.update(installers(full))
-    execute(tasks, {key: actions[key] for key in tasks}, out/('apps-status.json' if apps_only else 'module-status.json'), run)
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser()
-    parser.add_argument('step',choices='create render prepare extensions apps seed push scan local_scan health verify delivery access deploy all report'.split())
-    parser.add_argument('run',help='quick-acp-YYYYMMDD-HHMMSS-xxxx')
-    parser.add_argument('--vip',help='reserved MetalLB IP')
-    parser.add_argument("--devops-only",action="store_true",help="只部署 DevOps 和基础流水线依赖的 Web 后端")
-    args=parser.parse_args()
-    run=args.run
-    check(re.fullmatch(r'quick-acp-\d{8}-\d{6}-[0-9a-f]{4}',run),'invalid run ID')
-    job=base/'global-orchestrator/jobs'/run
-    out=root/'work'/('replay-'+run)
-    ip={}
-    if args.step=='report':report(out);sys.exit()
-    if args.step not in ('create','all'):
-        check(yaml.safe_load((job/'spec.yaml').read_text())['acpVersion']=='4.4.2','ACP version mismatch')
-        if args.step != 'render':
-            check(read(job/'job-state.json')['status']=='success','deployment incomplete')
-    if args.step in ('create','all','extensions','deploy'):check_packages()
-    if args.step in ('all','create','deploy','delivery','prepare','push','scan','local_scan'):
-        from demo_resources import ensure
-        ensure(profile="delivery")
-    if args.step in ('create','all'):create()
-    out.mkdir(parents=True,exist_ok=True)
-    with exclusive(out):
-        render()
-        if args.step not in ('render','create'):
-            check(read(job/'job-state.json')['status']=='success','deployment incomplete')
-            if args.step in ("deploy","all","apps"):
-                deploy_modules(not args.devops_only, args.step == "apps")
-                if args.step == "apps" and not args.devops_only:
-                    handoff.container(out, master, ip["A"], ns, "已部署，演练待验证")
-            else:
-                globals()[args.step]()
-                if args.step == "seed":
-                    smoke()
+    deploy(sys.argv[2], '--devops-only' not in sys.argv, sys.argv[1]=='status')

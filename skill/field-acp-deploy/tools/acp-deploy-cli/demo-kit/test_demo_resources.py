@@ -12,7 +12,7 @@ KIT = res.KIT
 sys.path.insert(0,str(res.ROOT/'skill/acp-container-demo-automation/scripts'))
 from acp_demo.config import Environment
 from acp_demo.catalog import _web_basic
-spec = importlib.util.spec_from_file_location("db",KIT/"devops/templates/db.py")
+spec = importlib.util.spec_from_file_location("db",KIT/"devops/services/database.py")
 db = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(db)
 
@@ -57,18 +57,15 @@ class Inputs(unittest.TestCase):
     def test_diagnostic_only(self):
         with patch.object(res.subprocess,'run',side_effect=AssertionError):
             res.ensure(check=True)
-        self.assertEqual(len(res.targets()),8)
+        self.assertEqual(len(res.targets()),2)
         self.assertEqual(len(res.targets("web")),2)
-        self.assertEqual(len(res.targets("delivery")),6)
-        self.assertFalse(set(res.targets("web")) & set(res.targets("delivery")))
+        self.assertEqual(res.targets(),res.targets("web"))
 
     def test_ready_ci(self):
-        from image_prep import CI,payload
-        for ref,sha in CI.items():
-            self.assertTrue(payload(ref,sha))
-        pipeline=(KIT/"devops/delivery/pipeline.py").read_text()
-        self.assertNotIn("pip install",pipeline)
-        self.assertIn("localhost/acp-demo/python-ci:",pipeline)
+        pipeline=(KIT/"devops/pipeline.py").read_text()
+        self.assertIn("sonar.qualitygate.wait=true",pipeline)
+        self.assertIn("mvn -B",pipeline)
+        self.assertNotIn("python-ci",pipeline)
 
     def test_data_services(self):
         objects=list(db.instances('fixture'))
@@ -83,7 +80,7 @@ class Inputs(unittest.TestCase):
         self.assertFalse(db.ready({'status':{'phase':'Initializing'}}))
 
     def test_secret_binding(self):
-        configs={app:yaml.safe_load((KIT/'devops/templates'/f'{app}.yaml').read_text()) for app in db.DATABASES}
+        configs={app:yaml.safe_load((KIT/'devops/services'/f'{app}.yaml').read_text()) for app in db.DATABASES}
         data={app:dict(password='fixture-password',host='primary',port='5432',username=app,database=name) for app,name in db.DATABASES.items()}
         for app in ['gitlab','harbor']:
             data[app+'-redis']=dict(address='a:26379,b:26379',masterName='demo',password='fixture-password')
@@ -92,7 +89,7 @@ class Inputs(unittest.TestCase):
             self.assertEqual(write.call_count,5)
         self.assertNotIn('fixture-password',json.dumps(configs))
         self.assertEqual(configs['harbor']['spec']['helmValues']['database']['external']['sslmode'],'require')
-        self.assertEqual(len(configs['gitlab']['spec']['helmValues']['global']['redis']['sentinels']),2)
+        self.assertEqual(configs['gitlab']['spec']['helmValues']['global']['redis']['port'],6379)
 
     def test_web_proxy(self):
         env=Environment(dict(acp=dict(namespace='demo'),demos=dict(web_basic=dict(live_backend=True))),KIT)

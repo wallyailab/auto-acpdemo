@@ -614,6 +614,10 @@ def create_scenario_job(args: argparse.Namespace) -> dict[str, Any]:
     preflight(spec.get("acpVersion") or spec["inputs"]["acpVersion"])
     demo_enabled = (spec.get("scenarioKey") == "quick-create-democluster"
                     and (ACP_DIR / "submissions" / run_id / "default-demo.enabled").is_file())
+    if spec.get("demoModules") == ["container","devops"]:
+        if not demo_enabled or spec["acpVersion"] != "4.4.2":
+            raise ValueError("组合部署需要 4.4.2 默认 Demo 标记")
+        preflight(spec["acpVersion"], delivery=True)
     if demo_enabled:
         for other in JOBS_DIR.glob("*/job-state.json"):
             old = load_json(other, {})

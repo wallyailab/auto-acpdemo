@@ -51,3 +51,19 @@ class DemoSelectionTest(unittest.TestCase):
         self.assertEqual(set(plan["requiredChecks"]), {"verify-storage", "verify-network", "verify-hpa"})
         self.assertTrue({"acp-storage-operator", "topolvm-operator", "metrics-server", "metallb-operator", "metallb", "envoy-gateway-operator"} <= set(plan["dependencySet"]))
         self.assertNotIn("verify-network", self.plan("应用部署")["requiredChecks"])
+
+    def test_java_board(self):
+        plan = self.plan('Java 发布看板')
+        self.assertEqual(plan['modules'], ['devops'])
+        self.assertEqual(plan['namespace'], 'acp-java')
+        self.assertEqual(plan['containerDemoIds'], [])
+        self.assertEqual(plan['selected'][0]['execution']['workflow'], 'java-board')
+        self.assertTrue({'verify-webhook','verify-schedule','verify-hub','verify-live-commit'} <= set(plan['requiredChecks']))
+
+    def test_java_and_container(self):
+        plan = self.plan('服务暴露','Java 发布看板')
+        self.assertEqual(plan['modules'], ['container','devops'])
+        self.assertIn('verify-network',plan['requiredChecks'])
+        self.assertIn('verify-quality-gate',plan['requiredChecks'])
+        self.assertEqual(plan['moduleNamespaces']['devops'], 'acp-java')
+        self.assertEqual(plan['scenarioOverrides']['demoModules'], ['container','devops'])
