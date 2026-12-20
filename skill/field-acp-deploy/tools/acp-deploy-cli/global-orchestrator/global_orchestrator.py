@@ -2412,11 +2412,11 @@ def main() -> int:
         if args.step in {"init-nodes", "all"} and should_run("initNodes"):
             run_init_nodes(values, state, state_file, node_init_values_file, args)
 
-        prepare = args.step in {"bootstrap-packages", "setup-installer", "all"}
-        if (prepare and args.yes and not args.dry_run and get(values, "installerHost.demoMinioMasterID", None)
+        needs_prepare = args.step in {"bootstrap-packages", "setup-installer", "all"}
+        if (needs_prepare and args.yes and not args.dry_run and get(values, "installerHost.demoMinioMasterID", None)
                 and should_run("setupInstaller") and should_run("bootstrapPackages")):
             parallel_demo_prepare(values, validated_nodes, state, state_file, args)
-        elif prepare:
+        elif needs_prepare:
             if should_run("setupInstaller"):
                 prepare_demo_disk(values, validated_nodes, state, state_file, args)
             if should_run("bootstrapPackages"):

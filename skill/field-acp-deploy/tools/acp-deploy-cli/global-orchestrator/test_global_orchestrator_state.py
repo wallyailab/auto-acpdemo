@@ -58,6 +58,16 @@ class OrchestratorStateTests(unittest.TestCase):
             self.assertEqual(run_child.call_args.kwargs["env"]["ACP_EXTENSION_PASSWORD"], "existing-test-password")
             self.assertNotIn("password", config["platform"])
 
+    def test_main_plan_only_calls_prepare(self):
+        args = Namespace(dry_run=False,yes=False,values="values.yaml",step="plan-only",
+                         resume=False,from_stage=None,retry_install_global=False)
+        with patch.object(MODULE,"parse_args",return_value=args), patch.object(
+                MODULE,"resolve_values_path",return_value=Path(args.values)), patch.object(
+                MODULE,"prepare",return_value=({}, {}, None, None, None, None, [])) as prepare_call, patch.object(
+                MODULE,"print_plan"):
+            self.assertEqual(MODULE.main(),0)
+            prepare_call.assert_called_once_with(Path(args.values),args)
+
     def test_parallel_prepare_joins_and_keeps_both_stages(self):
         import threading
         gate=threading.Barrier(2,timeout=3)
