@@ -1,0 +1,1114 @@
+{
+  "productVersion": "v4.5.1",
+  "commitId": "f301476c4db40f1ffe425dd62fc5e3f6b24cc377",
+  "source": "installer/res/product.yaml",
+  "components": {
+    "alb": {
+      "version": "v4.5.13",
+      "channel": "default",
+      "categories": [
+        "core",
+        "Networking",
+        "kernel"
+      ],
+      "repository": "acp/chart-alauda-alb2",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "alive": {
+      "version": "v4.5.8",
+      "channel": "default",
+      "categories": [
+        "core",
+        "Networking",
+        "kernel"
+      ],
+      "repository": "acp/chart-alive",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "auth-manager": {
+      "version": "v4.5.13",
+      "channel": "default",
+      "categories": [
+        "core",
+        "kernel"
+      ],
+      "repository": "acp/chart-auth-manager",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "auth-manager-central": {
+      "version": "v4.5.15",
+      "channel": "default",
+      "categories": [
+        "core",
+        "kernel"
+      ],
+      "repository": "acp/chart-auth-manager-central",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "base": {
+      "version": "v4.5.11",
+      "channel": "default",
+      "categories": [
+        "core",
+        "kernel"
+      ],
+      "repository": "acp/chart-base",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "base-central": {
+      "version": "v4.5.39-cn",
+      "channel": "default",
+      "categories": [
+        "core",
+        "kernel"
+      ],
+      "repository": "acp/chart-base-central",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "cert-manager": {
+      "version": "v4.5.3",
+      "channel": "default",
+      "categories": [
+        "core",
+        "kernel"
+      ],
+      "repository": "acp/chart-cert-manager",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "cluster-manager": {
+      "version": "v4.5.31",
+      "channel": "default",
+      "categories": [
+        "core",
+        "kernel"
+      ],
+      "repository": "acp/chart-cluster-api-provider-alauda",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "coredns": {
+      "version": "v4.5.4",
+      "channel": "default",
+      "categories": [
+        "Networking",
+        "core",
+        "kernel"
+      ],
+      "repository": "acp/chart-coredns",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "envoy-gateway-operator": {
+      "version": "v4.5.6",
+      "channel": "stable",
+      "categories": [
+        "Networking",
+        "core",
+        "kernel"
+      ],
+      "repository": "acp/envoyproxy/envoy-gateway-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "ingress-nginx-operator": {
+      "version": "v4.14.6-build.20261130114921",
+      "channel": "stable",
+      "categories": [
+        "Networking",
+        "core",
+        "kernel"
+      ],
+      "repository": "acp/ingress-nginx/ingress-nginx-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "kube-ovn": {
+      "version": "v4.5.9",
+      "channel": "default",
+      "categories": [
+        "core",
+        "Networking",
+        "kernel"
+      ],
+      "repository": "acp/chart-kube-ovn",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "machine-config": {
+      "version": "v4.5.7",
+      "channel": "default",
+      "categories": [
+        "core",
+        "kernel"
+      ],
+      "repository": "acp/chart-machine-config",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "marketplace": {
+      "version": "v4.5.18",
+      "channel": "default",
+      "categories": [
+        "core",
+        "kernel"
+      ],
+      "repository": "acp/chart-marketplace",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "marketplace-central": {
+      "version": "v4.5.18",
+      "channel": "default",
+      "categories": [
+        "core",
+        "kernel"
+      ],
+      "repository": "acp/chart-marketplace-central",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "metallb": {
+      "version": "v4.5.4",
+      "channel": "default",
+      "categories": [
+        "Networking",
+        "core",
+        "kernel"
+      ],
+      "repository": "acp/chart-alauda-metallb-plugin",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "metallb-operator": {
+      "version": "v4.5.12",
+      "channel": "alpha",
+      "categories": [
+        "Networking",
+        "core",
+        "kernel"
+      ],
+      "repository": "acp/metallb-operator-bundle",
+      "catalogSource": "system",
+      "kind": "OperatorBundle"
+    },
+    "sentry": {
+      "version": "v4.5.8",
+      "channel": "default",
+      "categories": [
+        "core",
+        "kernel"
+      ],
+      "repository": "acp/chart-sentry",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    }
+  },
+  "catalog": {
+    "acp-business": {
+      "version": "v4.5.13",
+      "channel": "default",
+      "categories": [
+        "l4-install-with-kernel",
+        "l4-upgrade-install-with-kernel",
+        "l4-migrated"
+      ],
+      "repository": "acp/chart-acp-business",
+      "catalogSource": "Alauda",
+      "kind": "ModulePlugin"
+    },
+    "acp-storage-operator": {
+      "version": "v4.5.7",
+      "channel": "stable",
+      "categories": [
+        "Storage",
+        "l4-migrated"
+      ],
+      "repository": "acp/acp-storage/acp-storage-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "aiops-base": {
+      "version": "v4.5.23",
+      "channel": "default",
+      "categories": [
+        "logging",
+        "monitoring",
+        "l4-install-with-kernel",
+        "l4-upgrade-install-with-kernel",
+        "l4-migrated"
+      ],
+      "repository": "acp/chart-alauda-aiops",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "application-catalog": {
+      "version": "v4.5.9",
+      "channel": "default",
+      "categories": [
+        "l4-install-with-kernel",
+        "l4-upgrade-install-with-kernel",
+        "l4-migrated"
+      ],
+      "repository": "acp/application-catalog-chart",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "application-services-core": {
+      "version": "v4.1.9",
+      "channel": "default",
+      "categories": [
+        "Featured Products"
+      ],
+      "repository": "middleware/chart-middleware",
+      "catalogSource": "platform",
+      "kind": "ModulePlugin"
+    },
+    "argo-rollouts": {
+      "version": "v4.5.6",
+      "channel": "default",
+      "categories": [
+        "application",
+        "l4-migrated"
+      ],
+      "repository": "acp/argoproj/chart/argo-rollouts",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "argocd": {
+      "version": "v4.2.0-beta.59.g188c8116",
+      "channel": "default",
+      "categories": [
+        "plugin"
+      ],
+      "repository": "acp/chart-argocd-operator-installer",
+      "catalogSource": "Alauda",
+      "kind": "ModulePlugin"
+    },
+    "argocd-operator": {
+      "version": "v4.2.0-beta.3.gc879ad57",
+      "channel": "alpha",
+      "categories": [
+        "Integration & Delivery"
+      ],
+      "repository": "3rdparty/bundles/argocd-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "calico": {
+      "version": "v4.5.8",
+      "channel": "default",
+      "categories": [
+        "Networking",
+        "l4-migrated",
+        "l4-upgrade-install-with-kernel"
+      ],
+      "repository": "acp/chart-cpaas-calico",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "ceph-cosi-driver": {
+      "version": "v4.5.7",
+      "channel": "default",
+      "categories": [
+        "storage",
+        "l4-migrated"
+      ],
+      "repository": "acp/chart-ceph-cosi",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "clickhouse-operator": {
+      "version": "v4.1.3",
+      "channel": "stable",
+      "categories": [
+        "Database"
+      ],
+      "repository": "middleware/clickhouse-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "cloudnative-pg": {
+      "version": "v1.29.2-acp.1",
+      "channel": "stable",
+      "categories": [
+        "Database"
+      ],
+      "repository": "middleware/cloudnative-pg-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "cluster-api-provider-baremetal": {
+      "version": "v4.5.16",
+      "channel": "default",
+      "categories": [
+        "l4-migrated"
+      ],
+      "repository": "acp/chart-cluster-api-provider-baremetal",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "cluster-api-provider-dcs": {
+      "version": "v4.5.13",
+      "channel": "default",
+      "categories": [
+        "l4-migrated"
+      ],
+      "repository": "acp/chart-cluster-api-provider-dcs",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "cluster-api-provider-hcs": {
+      "version": "v4.5.10",
+      "channel": "default",
+      "categories": [
+        "l4-migrated"
+      ],
+      "repository": "acp/chart-cluster-api-provider-hcs",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "cluster-api-provider-kubeadm": {
+      "version": "v4.5.8",
+      "channel": "default",
+      "categories": [
+        "l4-migrated"
+      ],
+      "repository": "acp/chart-cluster-api-provider-kubeadm",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "cluster-api-provider-vsphere": {
+      "version": "v4.5.15",
+      "channel": "default",
+      "categories": [
+        "l4-migrated"
+      ],
+      "repository": "acp/chart-cluster-api-provider-vsphere",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "cluster-cert-rotator": {
+      "version": "v4.5.5",
+      "channel": "default",
+      "categories": [
+        "l4-migrated"
+      ],
+      "repository": "acp/chart-cluster-cert-rotator",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "cluster-enhancer": {
+      "version": "v4.5.4",
+      "channel": "default",
+      "categories": [
+        "l4-migrated"
+      ],
+      "repository": "acp/chart-cluster-enhancer",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "cluster-image-registry-operator": {
+      "version": "v4.5.3",
+      "channel": "stable",
+      "categories": [
+        "Integration & Delivery",
+        "l4-migrated"
+      ],
+      "repository": "acp/cluster-image-registry-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "connectors-operator": {
+      "version": "v1.2.1",
+      "channel": "alpha",
+      "categories": [
+        "Developer Tools"
+      ],
+      "repository": "devops/connectors-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "console": {
+      "version": "v4.5.11",
+      "channel": "default",
+      "categories": [
+        "l4-install-with-kernel",
+        "l4-upgrade-install-with-kernel",
+        "l4-migrated"
+      ],
+      "repository": "acp/chart-console",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "console-central": {
+      "version": "v4.5.15",
+      "channel": "default",
+      "categories": [
+        "l4-install-with-kernel",
+        "l4-upgrade-install-with-kernel",
+        "l4-migrated"
+      ],
+      "repository": "acp/chart-console-central",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "console-marketplace": {
+      "version": "v4.5.4",
+      "channel": "default",
+      "categories": [
+        "l4-install-with-kernel",
+        "l4-upgrade-install-with-kernel",
+        "l4-migrated"
+      ],
+      "repository": "acp/console-marketplace-chart",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "container-platform": {
+      "version": "v4.5.11",
+      "channel": "default",
+      "categories": [
+        "l4-install-with-kernel",
+        "l4-upgrade-install-with-kernel",
+        "l4-migrated"
+      ],
+      "repository": "acp/chart-alauda-container-platform",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "cosi": {
+      "version": "v4.5.7",
+      "channel": "default",
+      "categories": [
+        "storage",
+        "l4-migrated"
+      ],
+      "repository": "acp/chart-cosi-core",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "cost-agent": {
+      "version": "v4.1.0",
+      "channel": "default",
+      "categories": [
+        "cost"
+      ],
+      "repository": "ait/chart-cost-agent",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "cost-api": {
+      "version": "v4.1.0",
+      "channel": "default",
+      "categories": [
+        "cost"
+      ],
+      "repository": "ait/chart-cost-api",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "cost-server": {
+      "version": "v4.1.0",
+      "channel": "default",
+      "categories": [
+        "cost"
+      ],
+      "repository": "ait/chart-cost-server",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "csi-snapshot-operator": {
+      "version": "v4.5.6",
+      "channel": "stable",
+      "categories": [
+        "Storage",
+        "l4-migrated"
+      ],
+      "repository": "acp/csi-snapshot-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "dcgm-exporter": {
+      "version": "4.2.3-4.1.3-39c7df9c",
+      "channel": "default",
+      "categories": [
+        "AI/Machine Learning"
+      ],
+      "repository": "mlops/chart-dcgm-exporter",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "developer-portal-operator": {
+      "version": "v1.11.8",
+      "channel": "alpha",
+      "categories": [
+        "Developer Tools"
+      ],
+      "repository": "developer-platform/operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "endpoint-health-checker": {
+      "version": "v4.5.4",
+      "channel": "default",
+      "categories": [
+        "Networking",
+        "l4-migrated"
+      ],
+      "repository": "acp/chart-endpoint-health-checker",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "etcd-encryption-manager": {
+      "version": "v4.5.8",
+      "channel": "default",
+      "categories": [
+        "l4-migrated"
+      ],
+      "repository": "acp/chart-etcd-encryption-manager",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "etcd-sync": {
+      "version": "v4.5.10",
+      "channel": "default",
+      "categories": [
+        "l4-migrated"
+      ],
+      "repository": "acp/chart-etcd-sync",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "gatewayapi-plugin": {
+      "version": "v4.5.1",
+      "channel": "default",
+      "categories": [
+        "Networking",
+        "l4-install-with-kernel",
+        "l4-upgrade-install-with-kernel",
+        "l4-migrated"
+      ],
+      "repository": "acp/chart-gatewayapi-plugin",
+      "catalogSource": "platform",
+      "kind": "ModulePlugin"
+    },
+    "gitlab-ce-operator": {
+      "version": "v17.11.1",
+      "channel": "stable",
+      "categories": [
+        "Developer Tools"
+      ],
+      "repository": "devops/gitlab-ce-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "hami": {
+      "version": "v2.6.0-092d6f89",
+      "channel": "default",
+      "categories": [
+        "AI/Machine Learning"
+      ],
+      "repository": "mlops/chart-hami",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "hami-webui": {
+      "version": "v1.5.0-8462e63b",
+      "channel": "default",
+      "categories": [
+        "AI/Machine Learning"
+      ],
+      "repository": "mlops/chart-hami-webui",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "harbor-ce-operator": {
+      "version": "v2.12.11",
+      "channel": "stable",
+      "categories": [
+        "Integration & Delivery"
+      ],
+      "repository": "devops/harbor-ce-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "i18n-zh": {
+      "version": "v4.5.6",
+      "channel": "default",
+      "categories": [
+        "l4-upgrade-install-with-kernel",
+        "l4-migrated"
+      ],
+      "repository": "acp/chart-i18n-zh",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "image-registry": {
+      "version": "v4.4.0",
+      "channel": "default",
+      "categories": [
+        "Integration & Delivery"
+      ],
+      "repository": "acp/chart-image-registry",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "jaeger-cluster-plugin": {
+      "version": "v2.1.0-r0",
+      "channel": "default",
+      "categories": [
+        "Logging & Tracing",
+        "Observability"
+      ],
+      "repository": "asm/jaeger-cluster-plugin",
+      "catalogSource": "platform",
+      "kind": "ModulePlugin"
+    },
+    "jenkins-operator": {
+      "version": "v3.20.15",
+      "channel": "alpha",
+      "categories": [
+        "Developer Tools"
+      ],
+      "repository": "devops/jenkins-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "katanomi-operator": {
+      "version": "v3.20.34",
+      "channel": "alpha",
+      "categories": [
+        "Katanomi"
+      ],
+      "repository": "devops/katanomi-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "kiali-operator": {
+      "version": "v2.27.1-r0",
+      "channel": "stable",
+      "categories": [
+        "Monitoring",
+        "Logging & Tracing"
+      ],
+      "repository": "asm/kiali-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "knative-operator": {
+      "version": "v3.20.6",
+      "channel": "alpha",
+      "categories": [
+        "Developer Tools"
+      ],
+      "repository": "devops/knative-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "kserveless-operator": {
+      "version": "v1.4.0-beta.104.g31681893",
+      "channel": "alpha",
+      "categories": null,
+      "repository": "mlops/kserveless-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "kubevirt-operator": {
+      "version": "v4.5.17",
+      "channel": "alpha",
+      "categories": [
+        "Alauda Optional",
+        "l4-migrated"
+      ],
+      "repository": "acp/kubevirt-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "kubevirt-os-images": {
+      "version": "v4.5.3",
+      "channel": "default",
+      "categories": [
+        "Alauda Optional",
+        "l4-migrated"
+      ],
+      "repository": "acp/chart-kubevirt-os-images",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "local-storage-operator": {
+      "version": "v4.5.8",
+      "channel": "stable",
+      "categories": [
+        "Storage",
+        "l4-migrated"
+      ],
+      "repository": "acp/lso/local-storage-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "log-api": {
+      "version": "v4.3.1",
+      "channel": "default",
+      "categories": [
+        "logging"
+      ],
+      "repository": "ait/chart-alauda-log-api",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "logagent": {
+      "version": "v4.3.1",
+      "channel": "default",
+      "categories": [
+        "logging"
+      ],
+      "repository": "ait/chart-alauda-log-agent",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "logcenter": {
+      "version": "v4.3.1",
+      "channel": "default",
+      "categories": [
+        "logging"
+      ],
+      "repository": "ait/chart-alauda-log-center",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "logclickhouse": {
+      "version": "v4.3.1",
+      "channel": "default",
+      "categories": [
+        "logging"
+      ],
+      "repository": "ait/chart-alauda-log-clickhouse",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "multus": {
+      "version": "v4.5.11",
+      "channel": "default",
+      "categories": [
+        "Networking",
+        "l4-migrated"
+      ],
+      "repository": "acp/chart-multus-cni",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "mysql-mgr-operator": {
+      "version": "v4.1.3",
+      "channel": "alpha",
+      "categories": [
+        "Database"
+      ],
+      "repository": "middleware/mysql-mgr-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "nexus-ce-operator": {
+      "version": "v3.76.10",
+      "channel": "stable",
+      "categories": [
+        "Developer Tools"
+      ],
+      "repository": "devops/nexus-ce-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "nfs": {
+      "version": "v4.5.12",
+      "channel": "default",
+      "categories": [
+        "storage",
+        "l4-migrated"
+      ],
+      "repository": "acp/chart-csi-driver-nfs",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "node-local-dns": {
+      "version": "v4.5.7",
+      "channel": "default",
+      "categories": [
+        "Networking",
+        "l4-migrated"
+      ],
+      "repository": "acp/chart-node-local-dns-plugin",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "nvidia-device-plugin": {
+      "version": "v0.17.2-73c63ea8",
+      "channel": "default",
+      "categories": [
+        "AI/Machine Learning"
+      ],
+      "repository": "mlops/chart-nvidia-device-plugin",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "oam-application": {
+      "version": "v4.2.0-beta.3.gfb6f7d51",
+      "channel": "default",
+      "categories": [
+        "application"
+      ],
+      "repository": "acp/chart-oam-application",
+      "catalogSource": "Alauda",
+      "kind": "ModulePlugin"
+    },
+    "observe-operator": {
+      "version": "v4.5.9",
+      "channel": "alpha",
+      "categories": [
+        "Monitoring",
+        "l4-migrated"
+      ],
+      "repository": "acp/observe-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "opentelemetry-operator2": {
+      "version": "v0.157.0-r1",
+      "channel": "stable",
+      "categories": [
+        "Logging & Tracing",
+        "Monitoring",
+        "Observability"
+      ],
+      "repository": "asm/opentelemetry-operator2-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "perses-operator": {
+      "version": "v4.5.4",
+      "channel": "alpha",
+      "categories": [
+        "Monitoring",
+        "l4-migrated"
+      ],
+      "repository": "acp/perses-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "platform-registry": {
+      "version": "v4.5.0-beta.18.g21a429b",
+      "channel": "default",
+      "categories": null,
+      "repository": "acp/chart-platform-registry",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "postgres-operator": {
+      "version": "v4.3.4",
+      "channel": "stable",
+      "categories": [
+        "Database"
+      ],
+      "repository": "middleware/postgres-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "product-docs": {
+      "version": "v4.5.136",
+      "channel": "default",
+      "categories": [
+        "Documentation",
+        "l4-migrated"
+      ],
+      "repository": "acp/chart-product-docs-offline",
+      "catalogSource": "Alauda",
+      "kind": "ModulePlugin"
+    },
+    "prometheus": {
+      "version": "v4.5.20",
+      "channel": "default",
+      "categories": [
+        "Monitoring",
+        "l4-upgrade-install-with-kernel",
+        "l4-migrated"
+      ],
+      "repository": "acp/chart-kube-prometheus",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "query-analytics-operator": {
+      "version": "v4.1.1",
+      "channel": "alpha",
+      "categories": [
+        "Database"
+      ],
+      "repository": "middleware/query-analytics-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "rabbitmq-cluster-operator": {
+      "version": "v4.1.0",
+      "channel": "stable",
+      "categories": [
+        "Streaming & Messaging"
+      ],
+      "repository": "middleware/rabbitmq-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "rds-operator": {
+      "version": "v4.1.3",
+      "channel": "stable",
+      "categories": [
+        "Featured Products"
+      ],
+      "repository": "middleware/rds-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "redis-operator": {
+      "version": "v4.1.0-rc.17.ga11e8937",
+      "channel": "alpha",
+      "categories": [
+        "Database"
+      ],
+      "repository": "middleware/redis-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "rocketmq-operator": {
+      "version": "v4.0.0",
+      "channel": "stable",
+      "categories": [
+        "Streaming & Messaging"
+      ],
+      "repository": "middleware/rocketmq-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "rook-operator": {
+      "version": "v4.2.0-beta.6.ge790c8bb",
+      "channel": "alpha",
+      "categories": [
+        "Storage"
+      ],
+      "repository": "3rdparty/bundles/rook-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "servicemesh-operator2": {
+      "version": "v2.2.0-r1",
+      "channel": "stable",
+      "categories": [
+        "Integration & Delivery",
+        "Networking",
+        "Security",
+        "Observability"
+      ],
+      "repository": "asm/servicemesh-operator2-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "shipyard-operator": {
+      "version": "v1.0.22",
+      "channel": "alpha",
+      "categories": [
+        "Developer Tools"
+      ],
+      "repository": "acp/build/shipyard-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "snapshot": {
+      "version": "v4.4.0-beta.4.g81326dc3",
+      "channel": "default",
+      "categories": [
+        "Backup, Restore & Migration"
+      ],
+      "repository": "acp/chart-volume-snapshot",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "sonarqube-ce-operator": {
+      "version": "v2025.1.5",
+      "channel": "stable",
+      "categories": [
+        "Developer Tools"
+      ],
+      "repository": "devops/sonarqube-ce-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "strimzi-kafka-operator": {
+      "version": "v4.1.0",
+      "channel": "stable",
+      "categories": [
+        "Streaming & Messaging"
+      ],
+      "repository": "middleware/kafka/release/0.18.0/operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "tektoncd-operator": {
+      "version": "v4.2.0",
+      "channel": "latest",
+      "categories": [
+        "Integration & Delivery"
+      ],
+      "repository": "devops/tektoncd-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "topolvm-operator": {
+      "version": "v4.5.20",
+      "channel": "alpha",
+      "categories": [
+        "Storage",
+        "l4-migrated"
+      ],
+      "repository": "acp/topolvm-operator-bundle",
+      "catalogSource": "platform",
+      "kind": "OperatorBundle"
+    },
+    "velero": {
+      "version": "v4.1.0",
+      "channel": "default",
+      "categories": null,
+      "repository": "ait/chart-velero",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "victoriametrics": {
+      "version": "v4.5.21",
+      "channel": "default",
+      "categories": [
+        "Monitoring",
+        "l4-migrated"
+      ],
+      "repository": "acp/chart-victoriametrics",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "vpa": {
+      "version": "v4.2.0-default.1.ge3909ff0",
+      "channel": "default",
+      "categories": null,
+      "repository": "acp/chart-vertical-pod-autoscaler",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    },
+    "web-cli": {
+      "version": "v4.2.5",
+      "channel": "default",
+      "categories": null,
+      "repository": "ait/chart-web-cli",
+      "catalogSource": null,
+      "kind": "ModulePlugin"
+    }
+  }
+}

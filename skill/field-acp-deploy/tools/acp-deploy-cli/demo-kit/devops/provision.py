@@ -83,7 +83,16 @@ def plugin(name,version):
         doc=dict(apiVersion='cluster.alauda.io/v1alpha1',kind='ModuleInfo',
                  metadata=dict(name='global-'+name,labels=labels,annotations={'cpaas.io/module-name':name}),
                  spec=dict(version=version,config={}))
-        kubectl('create','-f','-','-o','json',body=doc)
+        for attempt in range(4):
+            try:
+                kubectl('create','-f','-','-o','json',body=doc)
+                break
+            except RuntimeError:
+                if info():
+                    break
+                if attempt==3:
+                    raise
+                time.sleep(5)
     wait_until(lambda: ready(info()),name)
 
 

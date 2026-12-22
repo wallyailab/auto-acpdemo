@@ -614,9 +614,9 @@ def create_scenario_job(args: argparse.Namespace) -> dict[str, Any]:
     preflight(spec.get("acpVersion") or spec["inputs"]["acpVersion"])
     demo_enabled = (spec.get("scenarioKey") == "quick-create-democluster"
                     and (ACP_DIR / "submissions" / run_id / "default-demo.enabled").is_file())
-    if spec.get("demoModules") == ["container","devops"]:
-        if not demo_enabled or spec["acpVersion"] != "4.4.2":
-            raise ValueError("组合部署需要 4.4.2 默认 Demo 标记")
+    if demo_enabled and spec.get("demoModules") == ["container","devops"]:
+        if not demo_enabled or spec["acpVersion"] not in ("4.4.1","4.4.2","4.5.1"):
+            raise ValueError("组合部署需要 4.4.1、4.4.2 或 4.5.1 默认 Demo 标记")
         preflight(spec["acpVersion"], delivery=True)
     if demo_enabled:
         for other in JOBS_DIR.glob("*/job-state.json"):
@@ -728,6 +728,10 @@ def command_status(args: argparse.Namespace) -> int:
     reporting = getattr(args, "wait_report", False)
     wait = getattr(args, "wait_global", 0)
     if reporting:
+        sys.path.insert(0,str(ACP_DIR/"demo-kit"))
+        from run_progress import milestones
+        progress_folder=ACP_DIR/"submissions"/args.run_id
+        before=milestones(progress_folder)
         _, initial = read_job(args.run_id)
         created = datetime.fromisoformat(initial["createdAt"].replace("Z", "+00:00")).timestamp()
         wait = 300 - max(0, time.time() - created) % 300
@@ -737,7 +741,7 @@ def command_status(args: argparse.Namespace) -> int:
         job_dir, state = read_job(args.run_id)
         state = reconcile_state(job_dir, state)
         remaining = deadline - time.monotonic()
-        if (remaining <= 0 or state.get("workflowKind") != "scenario-workflow"
+        if (remaining <= 0 or (reporting and milestones(progress_folder)!=before) or state.get("workflowKind") != "scenario-workflow"
                 or state.get("status") not in {"queued", "running"}
                 or ((not reporting or initial_global != "success") and
                     state.get("stages", {}).get("deploy-global", {}).get("status")
@@ -775,6 +779,8 @@ def command_status(args: argparse.Namespace) -> int:
             output["elapsed"] = durations(job_dir, state, datetime.now(timezone.utc).isoformat())
         if folder.is_dir():
             from run_progress import stage_rows, now, read
+            from run_progress import milestones
+            output["milestones"]=milestones(folder)
             output["timings"] = stage_rows(folder, state, now())
             output["acceptance"] = read(folder / "acceptance.json").get("status")
         print(json.dumps(redact_obj(output), ensure_ascii=False, indent=2), flush=True)

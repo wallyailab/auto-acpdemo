@@ -60,6 +60,8 @@ def preflight(version, manifest=None, *, delivery=False):
     version = result["version"]
     if not re.fullmatch(r"\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?", version):
         raise ValueError("部署需要完整补丁版本，系列号只能用于规划")
+    if not version.startswith(("4.4.", "4.5.")):
+        raise ValueError("当前仅适配 ACP 4.4.x 和 4.5.x")
     if delivery and version not in result["deliveryPatches"]:
         raise ValueError(f"{version} 尚无匹配的 delivery-live 套件")
     path = Path(manifest) if manifest else resolve_exact_manifest(version, REFS)
@@ -68,12 +70,15 @@ def preflight(version, manifest=None, *, delivery=False):
     cores = {n for n in names if n.startswith("installer-core-v") and n.endswith("-x86.tar")}
     if cores != {result["core"]}:
         raise ValueError(f"清单必须唯一匹配 {result['core']}")
+    if result["series"] == "4.5":
+        if version != "4.5.1" or "mirror-registry-v3.1.4-0.x86_64.tar.gz" not in names:
+            raise ValueError("缺少匹配补丁的独立 Mirror Registry 包或部署配置")
     for component in result["required"]:
         if not any(n.startswith(component + ".") and ".amd64." in n and n.endswith(".tgz") for n in names):
             raise ValueError(f"清单缺少 {component} amd64 包")
     if delivery:
         kit = ROOT / "demo-kit"
-        policy = yaml.safe_load((kit / "devops" / f"packages-{version}.yaml").read_text())
+        policy = yaml.safe_load((ROOT/"series/4.5/devops.yaml" if version=="4.5.1" else kit / "devops" / f"packages-{version}.yaml").read_text())
         expected = set(policy["manifestComponents"])
         if policy["version"] != version:
             raise ValueError("交付套件版本不匹配")

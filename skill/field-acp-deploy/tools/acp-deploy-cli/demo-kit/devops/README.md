@@ -1,13 +1,13 @@
-# Java 发布看板 · ACP 4.4.2
+# Java 发布看板 · ACP 4.4.1 / 4.4.2 / 4.5.1
 
 在已验收的 1 管理节点、4 工作节点 Global 上演示。现有容器 Demo 保持独立，使用 acp-java 命名空间。仅在隔离实验网络使用 HTTP NodePort。请勿把内部服务直接暴露到公网。
 
 ## 并行部署
 
-在 4.4.2 默认 Global 上执行。先核对任务台账、SSH、平台凭据、内网安装包目录和 MinIO 独立挂载。只在专用实验集群使用。工具镜像来自补丁清单中的安装包，Java 分析器由 Nexus 代理获取并核对 SHA256。需允许 Nexus 访问 Maven Central。
+4.5.1 按 [独立流程](../../series/4.5/README.md) 核验外部仓库。以下 MinIO 说明仅适用于 4.4.x。先核对任务台账、SSH、平台凭据、内网安装包目录和 MinIO 独立挂载。只在专用实验集群使用。工具镜像来自补丁清单中的安装包，Java 分析器由 Nexus 代理获取并核对 SHA256。需允许 Nexus 访问 Maven Central。
 
 - 组合选择由容器分支管理 TopoLVM、HAVIP 和 Gateway。DevOps 分支只等存储就绪，不等容器应用验收。单选 DevOps 时可复用已有 TopoLVM 或调用共享存储安装步骤，不申请 HAVIP。
-- 先核对实际版本和平台目录。独立扩展仅在 Absent 时准备安装包，每次最多暂存两个包，在最后一台 Worker 临时下载并用 Violet 检查，上传与容器共用同一把锁。已安装且版本匹配的组件复用，状态不明或版本冲突时停止该分支。
+- 先核对实际版本和平台目录。独立扩展仅在 Absent 时准备安装包，每次最多暂存两个包，在最后一台 Worker 临时下载并用 Violet 检查，上传与容器共享任务级并发上限。已安装且版本匹配的组件复用，状态不明或版本冲突时停止该分支。
 - PostgreSQL 和两组 Redis 在各自依赖满足后并行创建。Nexus 无数据库依赖，SonarQube 使用 PostgreSQL，GitLab 和 Harbor 分别等待 PostgreSQL 与各自的 Redis。Java 分析器等待 Nexus、SonarQube。五个连接器分别等待对应服务，全部就绪后发布应用。Hub 目录同步可与应用发布重叠。
 - 调度器最多同时运行六个顶层任务。按节点 CPU 或内存申请占比的最高值限制新增扩展、数据库和工具实例任务，低于 85% 时最多四个，85% 至不足 95% 时两个，达到 95% 或读取失败时一个。调度时最多每 45 秒重新采样一次。容器分支有自己的内部并发控制。
 - 在 submissions 下按任务号查看 module-status.json。容器验收通过立即提供其 URL，Java 版本匹配后提供独立 URL。某分支失败时只阻断相关下游。任务管理器中的组合任务从 deploy-demo 恢复，独立部署重新执行原命令。重新核对集群现状、服务和凭据，已验收且提交号一致的 Java 页面可复用。定时、推送与 Hub 触发的完整演练单独验收。
@@ -21,7 +21,7 @@
 
 ## 演示
 
-在 acp-deploy-cli 下执行 python3 demo-kit/modules.py deploy --modules devops --run-id "$run" --yes。脚本为实验用 Harbor 配置独立的 containerd hosts.toml，创建私有仓库及最小范围的运行凭据。GitLab 实例允许向指定 EventListener 域名发送请求。未启用制品对象存储的演示实例关闭 CI 增量日志。首次部署会创建 root/java-board，已存在时保留远端源码。
+在 acp-deploy-cli 下执行 python3 demo-kit/modules.py deploy --version "$version" --modules devops --run-id "$run" --yes。脚本为实验用 Harbor 配置独立的 containerd hosts.toml，创建私有仓库及最小范围的运行凭据。GitLab 实例允许向指定 EventListener 域名发送请求。未启用制品对象存储的演示实例关闭 CI 增量日志。首次部署会创建 root/java-board，已存在时保留远端源码。
 
 1. 在 GitLab 修改 Board.java 中的 VERSION 并提交到 main。GitLab 通过带密钥的 Webhook 触发 Tekton，只接收本项目 main 的推送。
 2. 在 acp-java 的 java-board 流水线检查 checkout、test-package、quality-gate、build-publish、rollout。Nexus 的 maven-public 代理依赖。SonarQube 项目 java-board 的质量门禁失败会阻断发布。

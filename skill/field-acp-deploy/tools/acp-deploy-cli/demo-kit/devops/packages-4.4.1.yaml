@@ -1,0 +1,13 @@
+version: 4.4.1
+manifestComponents:
+- application-services-core
+- rds-operator
+- postgres-operator
+- redis-operator
+- gitlab-ce-operator
+- nexus-ce-operator
+- sonarqube-ce-operator
+- harbor-ce-operator
+- tektoncd-operator
+- connectors-operator
+- artifacthub-shim

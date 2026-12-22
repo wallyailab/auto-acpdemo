@@ -87,7 +87,36 @@ def stage_rows(folder, state, stamp):
     for key, branch in read(folder / "dependencies/result.json").get("checks", {}).items():
         for row in branch.get("stages", []):
             add(key + "/" + row["command"], row)
+    modules=read(folder/"module-status.json")
+    for key,row in modules.get("steps",{}).items():
+        add("module/"+key,row)
+    receipt=read(folder/"acceptance.json")
+    demo=rows.get("deploy-demo")
+    if demo and demo["started"]:
+        starts=[demo["started"]]+[v["started"] for v in (modules,receipt) if v.get("started")]
+        first=min(starts,key=lambda s:datetime.fromisoformat(s.replace("Z","+00:00")))
+        demo["attemptSeconds"]=demo["seconds"]
+        demo["started"]=first
+        demo["seconds"]=int((datetime.fromisoformat((demo["finished"] or stamp).replace("Z","+00:00"))-datetime.fromisoformat(first.replace("Z","+00:00"))).total_seconds())
     return rows
+
+def milestones(folder):
+    result={}
+    for file in ("web-ready","java-acceptance","acceptance"):
+        info=read(folder/(file+".json"))
+        if info.get("run")==folder.name and info.get("status")=="PASS":
+            result[file]=dict(status="PASS",url=info.get("url"),finished=info.get("finished") or info.get("updated"))
+    for key,branch in read(folder/"dependencies/result.json").get("checks",{}).items():
+        if branch.get("status") in ("PASS","BLOCKED"):
+            result[key]=dict(status=branch["status"],finished=(branch.get("stages") or [{}])[-1].get("finished"))
+    for key,row in read(folder/"module-status.json").get("steps",{}).items():
+        if row.get("status") in ("PASS","FAILED","BLOCKED"):
+            result["module/"+key]=dict(status=row["status"],finished=row.get("finished"),url=row.get("url"))
+    for path in (folder/"timings").glob("*.json"):
+        row=read(path)
+        if row.get("status") in ("PASS","BLOCKED"):
+            result[path.stem]=dict(status=row["status"],finished=row.get("finished"))
+    return result
 
 
 def render(folder, job, health=None):
@@ -96,6 +125,7 @@ def render(folder, job, health=None):
     rows = stage_rows(folder, state, stamp)
     platform = rows.get("deploy-global", {}).get("status", state.get("status"))
     snapshot = dict(run=folder.name, updated=stamp, platform=platform, stages=rows)
+    snapshot["milestones"]=milestones(folder)
     if health:
         try:
             snapshot["health"] = health(read(folder / "acceptance.json"))
@@ -137,8 +167,24 @@ def monitor(folder, job, health=None, interval=300):
         except Exception as exc:
             print("进度报告写入失败", type(exc).__name__, flush=True)
     def poll():
-        while not stop.wait(interval):
-            tick(health)
+        import time
+        previous={}
+        last=time.monotonic()
+        while not stop.wait(min(2,interval)):
+            current=milestones(folder)
+            if current!=previous or time.monotonic()-last>=interval:
+                for key,entry in current.items():
+                    if previous.get(key)!=entry:
+                        observed=now()
+                        event=dict(module=key,observed=observed,**entry)
+                        if entry.get("finished"):
+                            event["observationDelaySeconds"]=(datetime.fromisoformat(observed)-datetime.fromisoformat(entry["finished"].replace("Z","+00:00"))).total_seconds()
+                        with (folder/"milestones.jsonl").open("a") as stream:
+                            stream.write(json.dumps(event)+"\n")
+                        print("Demo 进度",key,entry["status"],entry.get("url") or "",flush=True)
+                tick(health)
+                last=time.monotonic()
+                previous=current
     tick(None)
     worker = threading.Thread(target=poll, daemon=True)
     worker.start()

@@ -1,0 +1,6 @@
+replicas: 1
+storage:
+  type: LocalVolume
+  capacity: 30
+  nodes: []  # filled from worker inventory
+  path: /cpaas/monitoring

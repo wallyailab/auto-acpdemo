@@ -101,11 +101,19 @@ class PackageGuardTests(unittest.TestCase):
                     if (n+"-subs" in cmd or ("subscription.operators.coreos.com acp-storage-operator " in cmd and n=="acp-storage-operator")) and "--ignore-not-found" not in cmd:
                         return csv
                 return ""
+            import threading
+            simultaneous = threading.Barrier(2,timeout=5)
             def execute(args, **kwargs):
                 item = yaml.safe_load(Path(args[3]).read_text())
                 data = item["extensions"]
                 obj, = data["plugins"] + data["operators"]
                 name = obj["name"]
+                if args[-2]=="push":
+                    self.assertEqual(kwargs["env"]["ACP_TRANSFER_LIMIT"], "2")
+                    self.assertTrue(item["violet"]["workingDirectory"].endswith("/demo-test/"+name))
+                    self.assertEqual(item["run"]["pollIntervalSeconds"],5)
+                    if name in ("topolvm-operator","acp-storage-operator"):
+                        simultaneous.wait()
                 calls.append((name,args[-2]))
                 self.assertEqual(bool(data["plugins"]), name in ["metallb","gatewayapi-plugin","prometheus"])
                 self.assertEqual(obj["targetCluster"],"global")
@@ -122,4 +130,8 @@ class PackageGuardTests(unittest.TestCase):
                     runpy.run_path(str(script),run_name="__main__")
             finally:
                 os.chdir(old)
-            self.assertEqual(calls, [(n,"push") for n in g.STORAGE] + [(n,s) for n in names if n not in g.FOUNDATION_PACKAGES + ["topolvm-operator","metallb-operator"] for s in ("apply","wait","verify")])
+            self.assertCountEqual([x for x in calls if x[1]=="push"], [(n,"push") for n in g.STORAGE])
+            for i,(name,phase) in enumerate(calls):
+                if phase=="apply" and name in g.STORAGE:
+                    self.assertIn((name,"push"),calls[:i])
+            self.assertEqual([x for x in calls if x[1]!="push"], [(n,s) for n in names if n not in g.FOUNDATION_PACKAGES + ["topolvm-operator","metallb-operator"] for s in ("apply","wait","verify")])

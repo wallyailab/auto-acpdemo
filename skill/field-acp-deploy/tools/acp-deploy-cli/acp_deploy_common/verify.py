@@ -86,7 +86,7 @@ def kubectl_command(access: dict[str, Any], kubectl_args: list[str]) -> list[str
     if not address:
         raise ValueError("ssh 模式缺少 host.ip")
     username = host.get("username") or "root"
-    return ["ssh", *ssh_options(host), f"{username}@{address}", shlex.join(base)]
+    return ["ssh", *(["-C"] if access.get("compression") else []), *ssh_options(host), f"{username}@{address}", shlex.join(base)]
 
 
 def kubectl_get_json(access: dict[str, Any], args: list[str], timeout: int) -> dict[str, Any]:

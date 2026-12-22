@@ -446,7 +446,10 @@ def build_installer_config(values: dict[str, Any], version_registry_endpoint: st
         raise ValueError("多 master 必须配置 vip.address 或 console.clusterHA 作为 Global VIP 地址")
     if not cluster_ha:
         cluster_ha = vip_address
-    registry_domain_for_config = f"{registry_domain or vip_address}:11443"
+    if str(get(values, "version.acpVersion", "")).lstrip("v").startswith("4.5."):
+        registry_domain_for_config = require(registry_domain, "4.5 需要外部仓库地址")
+    else:
+        registry_domain_for_config = f"{registry_domain or vip_address}:11443"
 
     if dual_stack:
         cluster_cidr_ipv6 = require(get(values, "network.ipv6.clusterCIDR", ""), "network.ipv6.clusterCIDR 不能为空")
@@ -671,6 +674,10 @@ def build_installer_config(values: dict[str, Any], version_registry_endpoint: st
         "console": console,
         "extraPlugins": extra_plugins,
     }
+    if str(get(values, "version.acpVersion", "")).lstrip("v").startswith("4.5."):
+        config["registry"] = dict(mode="mirror", externalAddress=registry_domain_for_config,
+                                  endpoints=[registry_domain_for_config], username=registry_username,
+                                  password=registry_password)
     if product is not None:
         config["product"] = product
     config["elasticSearch"] = elastic_search
@@ -1003,6 +1010,13 @@ def main() -> int:
             args.installer_ip,
             args.version_registry,
         )
+        if (str(get(values, "version.acpVersion", "")).lstrip("v").startswith("4.5.")
+                and get(values, "registry.passwordFile", "") and args.yes):
+            password_path = values_path.resolve().parent / "registry-password"
+            if (password_path.is_symlink() or password_path.stat().st_mode & 0o077 or
+                    password_path != Path(values["registry"]["passwordFile"]).resolve()):
+                raise ValueError("仓库密码文件路径或权限异常")
+            values["registry"]["password"] = password_path.read_text().strip()
         config = build_installer_config(values, version_registry_endpoint, args.timeout)
         if state is not None and state_file is not None:
             mark_stage_succeeded(

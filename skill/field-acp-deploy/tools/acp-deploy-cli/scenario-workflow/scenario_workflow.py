@@ -614,17 +614,31 @@ def render_global_values(spec: dict[str, Any], job_dir: Path) -> Path:
             [{"ip": str(item["privateIP"]), "role": "worker", "displayName": f"global-worker-{index}", "initialize": True} for index, item in enumerate(worker_instances, 1)],
         )
     version = str(spec.get("acpVersion") or get_path(spec, "inputs.acpVersion", ""))
+    if version.startswith("4.5."):
+        mirrors = instances_for_groups(spec, job_dir, {"global-registry"})
+        if (len(mirrors) != 1 or not mirrors[0].get("instanceID") or
+                not mirrors[0].get("privateIP") or installer is not instances[0] or
+                mirrors[0]["privateIP"] in [n["ip"] for n in node_values + get_path(values,"global.nodes.workers",[])]):
+            raise ValueError("4.5 需要独立 Registry，安装器必须在首个 Master")
+        patch = load_yaml(ACP_DIR / "series" / "4.5" / (version + ".yaml"))
+        for name in ("kubernetes", "cri"):
+            set_path(values, "global.version." + name, patch[name])
+        address = mirrors[0]["privateIP"]
+        set_path(values, "global.version.registryEndpoint", "https://" + address)
+        set_path(values, "global.registry", dict(domain=address, username="acp",
+                 passwordFile=str(job_dir / "registry-password")))
+        set_path(values, "installerHost.mirror", {k: mirrors[0][k] for k in ("privateIP","instanceID")})
     if version:
         set_path(values, "global.version.acpVersion", version)
         set_path(values, "global.version.platformVersion", f"v{version}")
         set_path(values, "installerHost.ctyunRepository.platformVersion", f"v{version}")
         set_path(values, "installerHost.packagePath", f"/root/installer-core-v{version}-x86.tar")
-    if spec.get("scenarioKey") == "quick-create-democluster" and version == "4.4.2":
+    if spec.get("scenarioKey") == "quick-create-democluster" and version in ("4.4.1","4.4.2"):
         disks = group_map(spec)["global-master"].get("attachDataDisks") or []
         if (len(instances) != 1 or installer is not instances[0] or
                 installer.get("groupKey") != "global-master" or not installer.get("instanceID")
                 or len(disks) != 1 or disks[0].get("sizeGiB") != 70):
-            raise ValueError("4.4.2 Demo 需要唯一管理节点和一块 70 GiB 仓库数据盘")
+            raise ValueError("4.4.x Demo 需要唯一管理节点和一块 70 GiB 仓库数据盘")
         set_path(values, "installerHost.demoMinioMasterID", str(installer["instanceID"]))
     cloud_ssh = (spec.get("cloudInstances") or {}).get("ssh") or {}
     if cloud_ssh.get("keyFile"):
@@ -893,10 +907,12 @@ def execute_platform(spec, job_dir, *, start_stage, resume, retry_metadata, demo
     def create_groups(prefix: str) -> dict[str, Any]:
         selected = [item for item in group_map(spec).values() if str(item.get("role") or "").startswith(prefix)]
         results = []
+        guarded = demo or str(spec.get("acpVersion", "")).startswith("4.5.")
         for group in selected:
             marker = job_dir / ("create-" + group["key"] + ".pending")
-            existing = [r for r in tracked_instances(job_dir) if r.get("groupKey") == group["key"]] if demo else []
-            if demo and existing:
+            existing = [r for r in tracked_instances(job_dir) if r.get("groupKey") == group["key"]] if guarded else []
+            if guarded and existing:
+                sys.path.insert(0, str(ACP_DIR / "demo-kit"))
                 sys.path.insert(0, str(ACP_DIR / "instance-manager"))
                 import ctyun_instance_manager as cloud
                 from reconcile import reuse_group
@@ -904,11 +920,11 @@ def execute_platform(spec, job_dir, *, start_stage, resume, retry_metadata, demo
                 client = cloud.CtyunRelayClient(spec["cloudInstances"].get("endpoint") or cloud.DEFAULT_ENDPOINT, ak, sk)
                 def lookup(rows):
                     return cloud.instance_list_results(client.list_instances(rows[0]["regionID"],
-                                                      instance_ids=[r["instanceID"] for r in rows]))
+                                                      page_size=50, instance_ids=[r["instanceID"] for r in rows]))
                 reuse_group(existing, int(group.get("count", 1)), run_id, cloud.credential_fingerprint(ak), lookup)
                 results.append({"groupKey": group["key"], "reused": True})
                 continue
-            if demo:
+            if guarded:
                 if marker.exists():
                     raise ValueError("实例申请结果不明，需先核对云端，禁止重复创建")
                 marker.touch(exist_ok=False)
@@ -997,7 +1013,27 @@ def execute_platform(spec, job_dir, *, start_stage, resume, retry_metadata, demo
         plan = [sys.executable, "-u", str(GLOBAL_ORCHESTRATOR), "--values", str(global_values), "--step", "plan-only"]
         if run_command(plan, cwd=ACP_DIR, log_path=log_path) != 0:
             raise RuntimeError("Global plan-only 失败")
-        deploy = plan[:-1] + ["all", "--resume", "--yes"]
+        deploy = plan[:-1] + ["all", "--yes"]
+        if not str(spec.get("acpVersion","")).startswith("4.5."):
+            deploy.insert(-1,"--resume")
+        if str(spec.get("acpVersion","")).startswith("4.5.") and (resume or start_stage):
+            stages = (load_json(job_dir / "global-state.json", {}) or {}).get("stages", {})
+            if stages.get("setupInstaller", {}).get("status") == "success":
+                submitted = (load_json(job_dir / "platform-install-state.json", {}) or {}).get("stages", {})
+                if stages.get("installGlobal", {}).get("status") == "failed":
+                    import urllib.request
+                    endpoint = load_yaml(global_values)["installerHost"]["endpoint"].rstrip("/")
+                    with urllib.request.urlopen(endpoint+"/health",timeout=10) as response:
+                        if response.status != 200:
+                            raise RuntimeError("安装器未就绪")
+                    with urllib.request.urlopen(endpoint+"/api/progress",timeout=10) as response:
+                        current = json.load(response)
+                    if (submitted.get("postConfig",{}).get("status") == "success"
+                            or current.get("type") != "Init" or current.get("step") != 0):
+                        raise RuntimeError("Global 已提交或进度不明，不能重复提交")
+                    deploy.extend(["--from-stage","installGlobal"])
+                else:
+                    deploy.append("--resume")
         from concurrent.futures import ThreadPoolExecutor
         with ThreadPoolExecutor(max_workers=1) as pool:
             warm = pool.submit(demo_step, "prefetch") if demo else None

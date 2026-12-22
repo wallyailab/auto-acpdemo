@@ -109,4 +109,5 @@ workflow:
   - verify-workload-if-requested
   - demos-if-requested
   deliveryPatches:
+  - 4.4.1
   - 4.4.2

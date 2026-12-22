@@ -4,7 +4,7 @@ import argparse, json, yaml
 from pathlib import Path
 
 def main():
-    ap=argparse.ArgumentParser(); ap.add_argument('--catalog',required=True); ap.add_argument('--selection',required=True); ap.add_argument('--extensions-catalog',default=str(Path(__file__).parent/'cluster-extensions/catalog/extensions.yaml')); ap.add_argument('--project',default='acp-demo-project'); ap.add_argument('--namespace',default=''); ap.add_argument('--output',required=True); a=ap.parse_args()
+    ap=argparse.ArgumentParser(); ap.add_argument('--catalog',required=True); ap.add_argument('--selection',required=True); ap.add_argument('--extensions-catalog',default=str(Path(__file__).parent/'cluster-extensions/catalog/extensions.yaml')); ap.add_argument('--project',default='acp-demo-project'); ap.add_argument('--namespace',default=''); ap.add_argument('--output',required=True); ap.add_argument('--container-only', action='store_true'); a=ap.parse_args()
     if not a.namespace:
         a.namespace=a.project
     catalog=yaml.safe_load(Path(a.catalog).read_text()); chosen=[]
@@ -30,6 +30,7 @@ def main():
         if len(c)!=5 or c[0] not in {'0','1'}: continue
         if c[0]=='1':
             key = next((k for k, value in catalog_by_key.items() if value.get('name') == c[2] or c[2] in value.get('aliases', [])), '')
+            if a.container_only and module_keys.get(key) == 'devops': continue
             record = catalog_by_key.get(key, {})
             execution = record.get('execution', {})
             chosen.append({'key': key, 'module':c[1], 'demo':record.get('name', c[2]), 'dependencies':record.get('dependencies', [x.strip() for x in c[3].split('、') if x.strip()]), 'acceptance':record.get('acceptance',c[4]) if key=='java-board' else c[4], 'execution':execution, 'executionSupported': bool(execution.get('workflow') or execution.get('demoIds')) and execution.get('status', 'implemented') not in {'planned', 'pending-template'}})

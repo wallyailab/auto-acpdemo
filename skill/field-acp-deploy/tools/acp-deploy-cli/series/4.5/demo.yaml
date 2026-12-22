@@ -1,0 +1,15 @@
+series: "4.5"
+workerDiskGiB: 50
+registry: external
+scenario: quick-create-democluster
+prometheusTemplate: prometheus.yaml
+prometheus:
+  storage:
+    capacityGiB: 30
+    reservedGiB: 5
+    path: /cpaas/monitoring
+  placement:
+    preferredNode: global-worker-04
+    allowFallback: true
+    minCPU: 500m
+    minMemory: 1Gi

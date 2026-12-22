@@ -1,6 +1,6 @@
 # ACP Demo 选择清单
 
-只选想演示的功能，子项自动带上。默认选前两项。用户点名某一项时只选该项及其依赖，其余置 0。无需逐个确认 Kubernetes 资源。
+只选想演示的功能，子项自动带上。默认选应用部署、服务暴露和 Java 发布看板。用户点名某一项时只选该项及其依赖，其余置 0。无需逐个确认 Kubernetes 资源。
 
 | 选择 | 模块 | Demo | 自动包含 | 验收 |
 |---:|---|---|---|---|
@@ -8,13 +8,13 @@
 | 1 | 容器 | 服务暴露 | 应用部署、天翼云预约 IP、MetalLB、Envoy Gateway、LoadBalancer、Gateway、HTTPRoute | 外部地址可用，请求到达应用 |
 | 0 | 容器 | 安全与可观测性 | ServiceAccount、Role、RoleBinding、NetworkPolicy、日志、事件、指标 | 核对授权、网络策略与观测结果 |
 | 0 | 容器 | 发布与回滚 | Deployment 滚动更新、版本历史、回滚 | 演练后核对版本和服务恢复 |
-| 0 | DevOps | Java 发布看板 | GitLab、Nexus、Maven、SonarQube、Buildah、Harbor、Tekton、Connectors、Kubernetes、Webhook、定时触发、自定义 Hub 目录 | 质量门禁通过，镜像摘要与部署一致，页面提交号与 GitLab 一致 |
+| 1 | DevOps | Java 发布看板 | GitLab、Nexus、Maven、SonarQube、Buildah、Harbor、Tekton、Connectors、Kubernetes、Webhook、定时触发、自定义 Hub 目录 | 质量门禁通过，镜像摘要与部署一致，页面提交号与 GitLab 一致 |
 
 服务暴露会自动补选应用部署。容器的发布与回滚可单独演示。Service Mesh、AI 暂未提供可执行场景。
 
 ## DevOps · Java 发布看板
 
-适用于 ACP 4.4.2 的 quick-create-democluster 单集群 Global，使用 acp-java 命名空间。只演示 DevOps 时将前四行设为 0，最后一行设为 1。保留默认前两项并勾选最后一行即可组合演示。
+适用于 ACP 4.4.1、4.4.2、4.5.1 的 quick-create-democluster 单集群 Global，使用 acp-java 命名空间。只演示 DevOps 时将前四行设为 0，最后一行设为 1。组合演示默认勾选应用部署、服务暴露和 Java 发布看板。
 
 - **构建和发布**　GitLab 拉取代码，Maven 通过 Nexus 获取依赖并执行单元测试，使用 PVC 缓存。SonarQube 质量门禁通过后，Buildah 构建镜像并推送到 Harbor，Kubernetes 按摘要滚动发布。
 - **四种运行方式**　手动执行、GitLab main 分支推送触发、CronJob 定时触发、从 Artifact Hub Shim 的自定义目录解析 Task 和 Pipeline。定时任务默认暂停，组合入口自动同步目录。

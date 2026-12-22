@@ -8,7 +8,7 @@ from bootstrap_packages import bootstrap_spec, select_required
 
 
 class BootstrapPackagesTests(unittest.TestCase):
-    def test_profile_series_do_not_borrow_aligned_extensions(self):
+    def test_unsupported_series_and_missing_registry_are_blocked(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "manifest.txt"
             for n in (0, 1, 2, 3, 5):
@@ -17,7 +17,12 @@ class BootstrapPackagesTests(unittest.TestCase):
                 values = {"global": {"version": {"acpVersion": version}},
                           "installerHost": {"bootstrap": {"manifest": str(path)}}}
                 with self.subTest(version=version):
-                    self.assertEqual(bootstrap_spec(values), {})
+                    with self.assertRaisesRegex(ValueError, "仅适配" if n < 4 else "Mirror Registry"):
+                        bootstrap_spec(values)
+
+    def test_external_registry_release(self):
+        values = {"global": {"version": {"acpVersion": "4.5.1"}}}
+        self.assertEqual(len(bootstrap_spec(values)["requiredComponents"]),8)
 
     def test_explicit_manifest_cannot_change_patch(self):
         values = {"global": {"version": {"acpVersion": "4.4.2"}}}

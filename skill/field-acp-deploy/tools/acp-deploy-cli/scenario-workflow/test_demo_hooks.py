@@ -17,8 +17,8 @@ class DemoHooks(unittest.TestCase):
                 (root / ".configured").touch()
                 run = "demo-20261215-120000-abcd"
                 spec = flow.validate_spec({"workflowKind": "scenario-workflow", "acpVersion": "4.4.2"}, run)
-                if combined:
-                    spec["demoModules"] = ["container","devops"]
+                if not combined:
+                    spec["demoModules"] = ["container"]
                 job = root / "global-orchestrator/jobs" / run
                 job.mkdir(parents=True)
                 folder = root / "submissions" / run

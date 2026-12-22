@@ -1093,7 +1093,21 @@ def violet_compatible(output):
     return bool(match and tuple(map(int, match.groups())) >= (4, 2, 13))
 
 
-def ensure_remote_violet(plan: dict[str, Any], state: dict[str, Any], state_file: Path) -> dict[str, Any]:
+def transfer_slot(name, kind):
+    from contextlib import nullcontext
+    folder=os.environ.get("ACP_TRANSFER_DIR")
+    if not folder:
+        return nullcontext()
+    import sys
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"demo-kit"))
+    from transfer import slot
+    return slot(folder,name,kind,1 if kind=="init" else int(os.environ.get("ACP_TRANSFER_LIMIT","1")))
+
+def ensure_remote_violet(plan,state,state_file):
+    with transfer_slot("violet","init"):
+        return _ensure_remote_violet(plan,state,state_file)
+
+def _ensure_remote_violet(plan: dict[str, Any], state: dict[str, Any], state_file: Path) -> dict[str, Any]:
     spec = plan["violet"]
     access = plan["global"]
     binary = str(spec["binary"] or spec["install"]["path"])
@@ -1556,7 +1570,8 @@ def push_one_extension(values: dict[str, Any], plan: dict[str, Any], item: dict[
         raise ValueError("安装必须完整上传镜像和平台资源")
     argv, env, secrets, cwd = build_violet_command(values, plan, item)
     started = now_iso()
-    result = run_checked(argv, plan["timeout"], env=env, secrets=secrets, cwd=cwd)
+    with transfer_slot(item["name"],"push"):
+        result = run_checked(argv, plan["timeout"], env=env, secrets=secrets, cwd=cwd)
     return {
         "index": index,
         "kind": item["kind"],
@@ -1906,9 +1921,15 @@ def verify_operator(plan: dict[str, Any], operator: dict[str, Any], allow_approv
         }
     access = plan["targetClusters"][operator["targetCluster"]]
     namespace = operator["namespace"]
-    subscription = kubectl_get_json(access, ["-n", namespace, "get", "subscription.operators.coreos.com", operator["subscriptionName"]], plan["timeout"])
+    if access.get("applyMode")=="ssh" and access.get("backend")=="kubectl":
+        resources="subscription.operators.coreos.com,installplans.operators.coreos.com"
+        batch=kubectl_get_json(access,["-n",namespace,"get",resources],plan["timeout"])["items"]
+        subscription,=[o for o in batch if o["kind"]=="Subscription" and o["metadata"]["name"]==operator["subscriptionName"]]
+        plans=[o for o in batch if o["kind"]=="InstallPlan"]
+    else:
+        subscription = kubectl_get_json(access, ["-n", namespace, "get", "subscription.operators.coreos.com", operator["subscriptionName"]], plan["timeout"])
+        plans = list_install_plans(access, namespace, plan["timeout"])
     failure = subscription_failure(subscription)
-    plans = list_install_plans(access, namespace, plan["timeout"])
     install_plan = find_install_plan(plans, subscription, operator)
     install_plan_summary: dict[str, Any] | None = None
     if install_plan:
@@ -2111,6 +2132,7 @@ def wait_extensions(plan: dict[str, Any], allow_approve: bool = False) -> dict[s
     next_progress = started
     last_status = ""
     while True:
+        cycle=time.time()
         if allow_approve:
             approve_manual_install_plans(plan)
         summary = verify_extensions(plan, allow_approve=allow_approve)
@@ -2129,7 +2151,7 @@ def wait_extensions(plan: dict[str, Any], allow_approve: bool = False) -> dict[s
             next_progress = now + progress_interval
         if now >= deadline:
             raise TimeoutError(f"等待集群扩展 {plan['runName']} Ready 超时：{status}")
-        time.sleep(poll_interval)
+        time.sleep(max(0.1,poll_interval-(time.time()-cycle)))
 
 
 def print_result(step: str, manifest_file: Path, redacted_file: Path, state_file: Path, verify_result: dict[str, Any] | None = None) -> None:

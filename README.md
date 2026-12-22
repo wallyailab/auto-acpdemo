@@ -1,73 +1,70 @@
-# ACP 4.4.x 部署与演示
+# 用自然语言部署 ACP 和演示环境
 
-[部署与容器演示 Skill](skill/README.md) · [快速部署](skill/field-acp-deploy/references/quick-start.md)
+适用于 ACP 4.4.x 和 4.5.x。准备好账号和网络后，把这句话发给已安装 Skill 的 AI 工具即可。
 
-部署适配按系列维护。同一系列的补丁默认共用流程和模板。当前 4.4.x 系列以 4.4.2 为实测基线，执行前请核对[适配范围与版本要求](skill/README.md#版本适配)。
+> 使用 field-acp-deploy 部署 ACP 4.5.1，并完成 Demo 的部署。容器和 DevOps 并行安装，哪个先好就先把访问地址给我。最后告诉我总耗时和验收结果。
 
-公开版基于 Skill 1.2.6。4.4.2 默认使用 Kylin V11。新建前核对目标区域的镜像、授权身份和可用配额，详见[自动化覆盖范围](skill/field-acp-deploy/references/automation-coverage.md)。
+默认会新建一套天翼云演示环境。平台就绪后，容器和 DevOps 两条流程同时启动。数据库等依赖存储的服务会等到存储可用，其他步骤继续执行。
 
-## 首次使用
+## 第一次使用要准备什么？
 
-公开仓库可以匿名下载。离线规划和 Demo 镜像校验可在模板内执行。真实部署需使用获授权的云环境和安装包。先在 Git 仓库外创建本地配置。
+1. **天翼云账号**。向公司申请 CTYUN 日工账号、个人 AK 和 SK，开通对应区域的主机、磁盘、网络和预约 IP 权限。提前确认剩余配额。请将密钥保存在本机私有配置中，避免粘贴到聊天或提交到 Git。
+2. **AI 工具**。优先使用公司的 GPT 或 DeepSeek。自有 AI 工具也可以，需支持加载 Skill、读写本机文件和执行部署命令，并符合公司的数据使用要求。
+3. **网络**。连接公司 VPN，保持部署机在线。确认能访问天翼云中继、内部安装包和镜像服务、GitHub，以及新建服务器的内网。Java 构建还需要 Nexus 能获取 Maven 依赖。
+4. **部署电脑**。准备 Git、Python 3 和 SSH 密钥对。向环境管理员获取区域、网络和安装包地址等配置。按照[首次安装说明](SETUP.md)生成本机副本，把 field-acp-deploy 和 acp-container-demo-automation 两个 Skill 一起加载。前者负责建环境，后者也能在已有平台上演示容器应用。
 
-```sh
-umask 077
-mkdir -p ~/.config/acp-demo
-cp -n config.example.json ~/.config/acp-demo/site.json
-```
+第一次使用可以先说：
 
-填写本机 site.json。relay、packages、catalog、mirror 分别填写云中继、安装包、产品目录和镜像代理的主机名及可选端口，不含协议和路径。bucket 为安装包桶名。region、vpc、subnet 使用目标云环境的实际 ID。核对目标区域可用镜像目录。凭据仅通过环境或本机密钥管理工具注入，禁止放在配置中。
+> 帮我检查 VPN、账号权限、SSH、安装包和配额，给出 ACP 4.5.1 的部署方案，先不要申请服务器。
 
-```sh
-python3 -m venv ~/.local/share/acp-demo/venv
-. ~/.local/share/acp-demo/venv/bin/activate
-python3 -m pip install --prefer-binary -r skill/field-acp-deploy/tools/acp-deploy-cli/requirements.txt
-python3 configure.py ~/.config/acp-demo/site.json ~/.local/share/acp-demo/4.4.2
-cd ~/.local/share/acp-demo/4.4.2/skill/field-acp-deploy/tools/acp-deploy-cli
-python3 demo-kit/quick_demo.py plan --version 4.4.2
-```
+## 默认需要多少台服务器？
 
-使用生成目录中的 SKILL.md 继续部署。生成器拒绝覆盖现有安装。升级时使用新目录，在原目录续跑已有任务。运行目录可能包含平台密码、SSH 私钥副本和集群配置，请勿上传、打包或共享。配置演示使用的随机值保存在 ~/.local/state/acp-demo 下。
+默认是单集群演示环境，使用麒麟 V11、x86_64。下表中磁盘按每台服务器计算。
 
-## 1.2.6 使用说明
+| 版本 | 管理节点 | 工作节点 | 独立镜像仓库 | 每台系统盘 + 数据盘 | 总资源 |
+| --- | --- | --- | --- | --- | --- |
+| 4.4.x | 1 台，12 核 24 GiB | 4 台，每台 8 核 16 GiB | 无，使用内置仓库 | 50 + 70 GiB | 5 台，44 核、88 GiB 内存、600 GiB 磁盘 |
+| 4.5.x | 1 台，12 核 24 GiB | 4 台，每台 8 核 16 GiB | 1 台，4 核 8 GiB | 50 + 50 GiB | 6 台，48 核、96 GiB 内存、600 GiB 磁盘 |
 
-用 Git 匿名读取镜像。云端操作另外需要通过组织核验的身份和个人云凭据。详见[身份与首次部署](skill/field-acp-deploy/references/ctyun-relay-credentials.md)。从空环境开始时不需要已有任务目录。
+4.5.x 的第六台机器专供 Registry 使用，不计入工作节点。两套方案都需为服务入口预留可用 IP。**4.5.1 的 50 + 50 GiB 是低于官方建议容量的实验配置**，适合短期演示，导入更多镜像前请检查剩余空间。生产规划请参考[官方安装文档](https://docs.alauda.cn/container_platform/4.5/)。
 
-在上面生成的 CLI 目录内，用以下命令找回当前任务。查询不会创建或恢复云资源。
+可以用自然语言指定机器数量、CPU、内存、磁盘和系统镜像。自定义方案会先核对云端机型、配额和 Demo 对节点的要求。完整 Demo 依赖默认拓扑，缩减节点时需要重新评估可用功能。
 
-```sh
-python3 deployment-job/deployment_job_manager.py status --latest
-```
+> 我想用 ACP 4.4.2，只建 1 台管理节点和 2 台工作节点，每台工作节点 8 核 16 GiB。请先告诉我能演示哪些功能，再决定是否创建。
 
-- 任务恢复优先使用原 runId。安装状态已成功时，续跑跳过节点初始化和安装提交。安装器在断网期间退出时，可用同一次安装的完整日志和实时平台检查联合验证。证据不充分时停止。
-- 请求资源前核验身份、SSH 密钥、包站和现有实例。实例清单无法证明独立云盘和其他资源的剩余额度，最终配额以云端为准。
-- 工作负载清单只保存脱敏副本。历史版本生成的原始文件需要单独保护。
-- 适用范围为 ACP 4.4.2、Kylin V11 和默认容器 Demo。完整 DevOps 和其他系统版本不在本次实机验证范围内。
+## 两套 Demo 可以演示什么？
 
-## Demo 镜像下载
+- **容器 Demo**。用五个应用展示网页与后端访问、配置和密钥、持久化存储、自动伸缩和批处理任务。打开网页点击“发起请求”，可以查看后端响应。还可以单独要求演示滚动更新与回滚。
+- **DevOps Demo**。以 Java 发布看板为例，从 GitLab 取代码，通过 Nexus 获取依赖，用 Maven 构建测试、SonarQube 检查质量、Buildah 构建镜像、Harbor 保存镜像，最后由 Tekton 编排发布到 ACP。可对照页面版本与 Git 提交号确认更新。
 
-[全部镜像](assets/images) · [SHA256 校验文件](SHA256SUMS) · [镜像清单](manifest.json)
+## 还可以怎样说？
 
-每个文件都是完整的 **Linux / amd64 OCI 镜像**。无需登录 GitHub，点击文件名，再选择 **Download raw file**。默认容器 Demo 只需要前两个文件。
+| 场景 | 直接发给 AI 的话 |
+| --- | --- |
+| 默认部署 | 部署 ACP 4.4.2，并完成两套 Demo。 |
+| 只装平台 | 部署 ACP 4.5.1，只装平台，不装 Demo。 |
+| 只演示容器 | 部署 ACP 4.4.2，只装容器 Demo，跳过 DevOps。 |
+| 已有环境 | 沿用上次的 ACP 4.5.1 任务，检查现有组件，只补装 DevOps，不新建服务器。 |
+| 查询或续跑 | 查看上次任务，分别告诉我容器、存储和 DevOps 的进度。如果中断，从已完成的步骤继续。 |
+| 回收 | 列出本次任务的服务器、随附磁盘和专用预约 IP，确认归属后只释放这套环境。 |
 
-| 文件 | 用途 | 导入后的镜像名 |
-| --- | --- | --- |
-| [nginx-1.27-alpine.tar](assets/images/nginx-1.27-alpine.tar) | 前端与反向代理 | `docker.io/library/nginx:1.27-alpine` |
-| [busybox-1.36.1.tar](assets/images/busybox-1.36.1.tar) | 后端、Job | `docker.io/library/busybox:1.36.1` |
-| [git.tar](assets/images/git.tar) | 流水线代码拉取 | `docker.io/alpine/git:v2.47.2` |
-| [python.tar](assets/images/python.tar) | 应用运行 | `docker.io/library/python:3.12-alpine` |
-| [python-ci.tar](assets/images/python-ci.tar) | 测试与发布，已包含 Coverage 和 crane | `localhost/acp-demo/python-ci:3.12-coverage7.6.12` |
+## 部署后如何查看和登录？
 
-## 使用
+保持 VPN 连接，在原来的 AI 工具里说：
 
-使用配套 Skill 时，部署机会按需下载、校验和导入。手动下载单个文件后也可用已有的 containerd 直接导入，例如在文件所在目录执行以下命令。
+> 给我本次 ACP 控制台地址、本机登录文件的位置、两个 Demo 的访问地址和验收结果。
 
-```sh
-ctr -n k8s.io images import --platform linux/amd64 nginx-1.27-alpine.tar
-```
+1. 打开控制台链接，从本机登录文件读取管理员账号和密码，按登录页提示登录。请勿转发登录文件或将密码投屏。
+2. 在 Global 集群选择项目 **acp-demo-project**，进入命名空间 **acp-demo-workloads** 查看应用、服务和存储卷。也可以直接打开容器 Demo 网页。
+3. 在 **acp-java** 命名空间查看 **java-board** 流水线和应用。打开 Java 发布看板，核对最近一次成功构建的提交号。各工具的登录信息可让 AI 指引到本机对应记录。
+4. 保存任务号，便于换会话后查询或恢复。演示结束后主动要求回收，释放后原地址将失效。
 
-完整检出后可在仓库根目录执行 `sha256sum -c SHA256SUMS`。[配套工具](assets/tools) 仅用于 DevOps 扫描和发布，导入镜像无需安装。平台与数据库组件使用 ACP 官方安装包。
+## 哪些版本做过验证？
 
-## 发布前检查
+| 版本 | 已完成的验证 |
+| --- | --- |
+| 4.4.1 | 离线检查安装清单、组合部署计划和并发调度，尚未完成双 Demo 实机验收。 |
+| 4.4.2 | 已有平台、容器及 DevOps 实机部署记录。此次统一默认设置后做了自动化回归。 |
+| 4.5.1 | 已在六台新服务器验证平台、独立仓库、TopoLVM 和容器 Demo。随后在同一环境补装 DevOps，Java 流水线和应用版本验收通过。两套 Demo 同时从空环境安装尚未单独计时。 |
 
-从干净的仓库检出工作。先运行 `python3 verify-public.py` 和 `gitleaks dir . --redact`。核对 Git 暂存区及作者邮箱，禁止加入运行目录、站点配置、凭据或原始清单。新增镜像需单独复核每层内容和分发许可，更新资源清单和锁定提交。推送后的自动检查无法撤销已公开的数据。
+请指定完整补丁号。其他 4.4.x、4.5.x 补丁需要先核对对应安装包及组件版本。当前不适配 4.0 至 4.3。

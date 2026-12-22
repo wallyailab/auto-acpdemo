@@ -6,8 +6,8 @@ APPS = ('nexus', 'gitlab', 'harbor', 'sonarqube')
 TOOLS = {'git':'gitlab', 'harbor':'harbor', 'maven':'nexus', 'sonarqube':'sonarqube', 'k8s':'workspace'}
 
 
-def graph(container=True):
-    components = yaml.safe_load(Path(__file__).with_name('packages-4.4.2.yaml').read_text())['manifestComponents']
+def graph(container=True, version='4.4.2'):
+    components = yaml.safe_load((Path(__file__).resolve().parents[2]/'series/4.5/devops.yaml' if version=='4.5.1' else Path(__file__).with_name('packages-'+version+'.yaml')).read_text())['manifestComponents']
     # Prioritize runnable consumers before queuing the remaining packages.
     result = {'container.verify': []} if container else {}
     result.update({'workspace': [], 'inventory': [], 'storage':['workspace']})

@@ -48,7 +48,8 @@ class DemoSelectionTest(unittest.TestCase):
     def test_default_gates(self):
         plan = self.plan()
         self.assertEqual(plan["deploymentStatus"], "NOT_RUN")
-        self.assertEqual(set(plan["requiredChecks"]), {"verify-storage", "verify-network", "verify-hpa"})
+        self.assertEqual(plan["scenarioOverrides"]["demoModules"], ["container","devops"])
+        self.assertTrue({"verify-storage","verify-network","verify-hpa","verify-live-commit"} <= set(plan["requiredChecks"]))
         self.assertTrue({"acp-storage-operator", "topolvm-operator", "metrics-server", "metallb-operator", "metallb", "envoy-gateway-operator"} <= set(plan["dependencySet"]))
         self.assertNotIn("verify-network", self.plan("应用部署")["requiredChecks"])
 

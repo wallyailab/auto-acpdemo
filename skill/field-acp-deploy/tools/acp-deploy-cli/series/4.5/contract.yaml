@@ -1,13 +1,22 @@
 schemaVersion: 1
 series: '4.5'
 versionPolicy: major-minor-series
-logicVersion: '2026-12-15'
+logicVersion: '2026-12-21'
 onlineDocs:
-  baselineStatus: profile-only
+  baselineStatus: verified
+  installation: https://docs.alauda.cn/container_platform/4.5/install/non_alauda_os/installing.html
 installation:
   corePackage: installer-core-v<acpVersion>-x86.tar
   architecture: amd64
-  requiredAlignedExtensions: []
+  requiredAlignedExtensions:
+  - acp-business
+  - aiops-base
+  - application-catalog
+  - console
+  - console-central
+  - console-marketplace
+  - container-platform
+  - gatewayapi-plugin
   disableBuiltinElasticsearch:
     runOnMaster: false
     isUseDefault: false
@@ -30,17 +39,21 @@ workflow:
     kubernetesRepository: acp/kube-node
     criRepository: acp/cri-containerd
   products: []
-  bootstrap: profile
+  bootstrap: aligned
   stages:
   - version-and-manifest
   - os-and-quota
   - instances
   - initialize
   - core
+  - aligned-extensions
+  - mirror-registry
+  - upload-all
+  - upload-necessary
   - setup
   - global
   - verify-global
   - workload-if-requested
   - verify-workload-if-requested
   - demos-if-requested
-  deliveryPatches: []
+  deliveryPatches: ["4.5.1"]

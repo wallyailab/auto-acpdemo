@@ -72,6 +72,7 @@ def generate(target, master, workers):
     planfile = target / "plan.yaml"
     invoke(
         CLI / "demo-plan.py",
+        "--container-only",
         "--catalog",
         REF / "demo-catalog.yaml",
         "--selection",
@@ -125,7 +126,8 @@ def main():
             sys.path.insert(0, str(CLI))
             from acp_deploy_common.os_compatibility import default_os_image_for_scenario
             print("节点镜像", default_os_image_for_scenario(version, "quick-create-democluster"))
-            print(f"{version} Global | 44 CPU / 88 GiB / 600 GiB |", PROJECT, NS)
+            quota = "48 CPU / 96 GiB" if version.startswith("4.5.") else "44 CPU / 88 GiB"
+            print(f"{version} Global | {quota} / 600 GiB |", PROJECT, NS)
             print("ACP Applications", ", ".join("acp-demo-" + n for n in plan["containerDemoIds"]))
             print("验收项目", *stages(plan), "| 仅本地计划，未创建资源")
         return
@@ -228,13 +230,18 @@ def main():
         return
 
     def record(status, **extra):
+        now = datetime.now(timezone.utc)
         tmp = result.with_suffix(".tmp")
         tmp.write_text(
             json.dumps(
                 dict(
                     run=run,
                     status=status,
-                    updated=datetime.now(timezone.utc).isoformat(),
+                    updated=now.isoformat(),
+                    started=started.isoformat(),
+                    attemptStarted=attempt_started.isoformat(),
+                    attemptSeconds=round((now-attempt_started).total_seconds(), 1),
+                    elapsedSeconds=round((now-started).total_seconds(), 1),
                     **extra,
                 ),
                 ensure_ascii=False,
@@ -255,7 +262,10 @@ def main():
     with exclusive(target), monitor(target, job, report_health):
         from run_progress import read, write
         prior = read(result)
+        attempt_started = started = datetime.now(timezone.utc)
         if prior.get("run") == run and prior.get("status") == "BLOCKED":
+            if prior.get("started"):
+                started = datetime.fromisoformat(prior["started"])
             history = target / "attempts" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
             for path in [result, target / "dependencies/result.json", *(target / "timings").glob("*.json")]:
                 if path.exists():
@@ -378,15 +388,17 @@ def main():
                     try:
                         workloads()
                     except BaseException:
-                        gate.with_suffix(".failed").touch()
+                        # A failed API request after import is not a node image failure.
+                        if not gate.exists():
+                            gate.with_suffix(".failed").touch()
                         raise
-                # Surface the workload error before any derived image-gate failures.
                 parallel([guarded_workloads, dependencies])
             vip = load(target / "dependencies/reservation.json")["ip"]
             url = "http://" + str(ipaddress.IPv4Address(vip)) + "/"
             candidate = dict(status="PASS", url=url, applications=["acp-demo-" + x for x in plan["containerDemoIds"]],
                              demos=plan["containerDemoIds"], checks=plan["requiredChecks"])
-            _, summary = parallel([
+            with stage(target,"final-verification"):
+                _, summary = parallel([
                 lambda: app("verify-applications", plan["containerDemoIds"]),
                 lambda: current_health(candidate),
             ])

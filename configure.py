@@ -39,6 +39,7 @@ for relative in json.loads((root / "skill-files.json").read_text()):
         text = text.replace(marker, values[key])
     target.write_text(text, encoding="utf-8")
     target.chmod(0o700 if src.stat().st_mode & 0o111 else 0o600)
+(dest / "SETUP.md").write_text((root / "SETUP.md").read_text())
 (dest / ".gitignore").write_text("*\n")
 (dest / "skill/field-acp-deploy/tools/acp-deploy-cli/.configured").touch()
 print(dest / "skill")

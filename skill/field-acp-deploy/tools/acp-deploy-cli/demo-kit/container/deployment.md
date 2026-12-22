@@ -6,7 +6,7 @@
 
 ## 4.4.x 全套演示的边界
 
-使用 [demo-kit](../devops/README.md) 时，基础容器用套件内固定运行时，独立的 [Java 发布看板](../devops/README.md) 负责交付应用。下面的英文静态页面、ConfigMap 和指标要求适用于基础容器示例。发布页验收使用提交号、版本和健康检查。动态存储、Gateway 和 MetalLB 分项记录，静态卷通过不能代替动态存储授权，NodePort 通过不能代替 VIP 访问。
+使用 [demo-kit](../devops/README.md) 时，基础容器用套件内固定运行时，独立的 [delivery-live](../devops/delivery/README.md) 负责交付应用。下面的英文静态页面、ConfigMap 和指标要求适用于基础容器示例。发布页验收使用提交号、版本和健康检查。动态存储、Gateway 和 MetalLB 分项记录，静态卷通过不能代替动态存储授权，NodePort 通过不能代替 VIP 访问。
 
 ## 默认 Global 集群的 Demo 依赖
 

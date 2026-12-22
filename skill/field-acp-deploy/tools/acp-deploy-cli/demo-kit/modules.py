@@ -35,7 +35,7 @@ def plan(requested, version):
     reasons = [name + " 尚未提供部署实现" for name in selected
                if specs[name]["status"] != "available" or name not in ("container", "devops")]
     target = "quick-create-democluster"
-    if not re.fullmatch(r"4\.4\.\d+", version) or ("devops" in selected and version != "4.4.2"):
+    if not (re.fullmatch(r"4\.4\.\d+", version) or version == "4.5.1") or ("devops" in selected and version not in ("4.4.1","4.4.2","4.5.1")):
         reasons.append("所选模块不支持该版本")
     result = dict(modules=selected, acpVersion=version, scenario=target, blockers=reasons)
     if not reasons:
@@ -43,7 +43,7 @@ def plan(requested, version):
             sys.path.insert(0, str(CLI))
             from acp_deploy_common.series_plan import preflight
             preflight(version, delivery=True)
-            result["steps"] = graph("container" in selected)
+            result["steps"] = graph("container" in selected,version)
             validate(result["steps"])
         else:
             import package_guard
@@ -82,7 +82,7 @@ def dispatch(action, spec, run):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["list","plan","deploy","status"])
-    parser.add_argument("--modules", default="container")
+    parser.add_argument("--modules", default="container,devops")
     parser.add_argument("--version", default="4.4.2")
     parser.add_argument("--run-id")
     parser.add_argument("--yes", action="store_true")

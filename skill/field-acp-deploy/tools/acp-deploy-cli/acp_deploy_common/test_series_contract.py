@@ -30,8 +30,8 @@ class LocalPlanTests(unittest.TestCase):
             with self.subTest(series=p.stem):
                 flow = plan(p.stem)
                 self.assertEqual(p.stem, flow["series"])
-                self.assertEqual(len(flow["required"]), 8 if p.stem == "4.4" else 0)
-                self.assertEqual(flow["deliveryPatches"], ["4.4.2"] if p.stem == "4.4" else [])
+                self.assertEqual(len(flow["required"]), 8 if p.stem in ("4.4","4.5") else 0)
+                self.assertEqual(flow["deliveryPatches"], {"4.4":["4.4.1","4.4.2"],"4.5":["4.5.1"]}.get(p.stem,[]))
 
     def test_exact(self):
         from acp_deploy_common.series_plan import preflight
@@ -39,8 +39,11 @@ class LocalPlanTests(unittest.TestCase):
         self.assertEqual(real["packages"]["metallb"], "")
         self.assertEqual(real["packages"]["envoy-gateway-operator"], "")
         preflight("4.4.1")
-        with self.assertRaises(ValueError):
-            preflight("4.4.1", delivery=True)
+        preflight("4.4.1", delivery=True)
+        preflight("4.5.1", delivery=True)
+        for n in range(4):
+            with self.assertRaises(ValueError):
+                preflight(f"4.{n}.1")
         with self.assertRaises(ValueError):
             preflight("4.4")
         with self.assertRaises(FileNotFoundError):

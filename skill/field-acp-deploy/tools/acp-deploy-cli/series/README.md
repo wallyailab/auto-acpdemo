@@ -1,3 +1,7 @@
+# 当前支持 4.4.x 与 4.5.x
+
+4.0 至 4.3 仅保留历史配置，不提供部署适配。4.4.1 已验证离线计划，4.4.2 和 4.5.1 有实机记录。
+
 # ACP 系列流程
 
 以 major.minor 为适配边界。同系列补丁默认复用流程和模板。下表列出当前文件位置与实测记录。每个系列都有一个 acp-系列.yaml，关联 profiles/acp 下同名配置、操作系统策略和安装步骤。表格描述现有本地配置。profile-only 表示按仓库配置推导，尚未完成该系列官方基线复核和本轮真机验收。
@@ -9,7 +13,7 @@
 | [4.2](4.2/contract.yaml) | V10 SP3 | ait | 显式 base、acp | profile-only |
 | [4.3](4.3/contract.yaml) | V10 SP3 | ait | 使用该版本安装器的产品选择 | profile-only |
 | [4.4](4.4/contract.yaml) | V11 | acp | setup 前按 Core 和清单对齐 8 个必需组件 | 4.4.1 与 4.4.2 有清单，4.4.2 实测完整演示 |
-| [4.5](4.5/contract.yaml) | V11 | acp | 兼容配置源自 4.4，预装扩展集合待核对 | profile-only |
+| [4.5](4.5/contract.yaml) | V11 | acp | [独立仓库，Master 启动安装器](4.5/README.md) | 4.5.1，8 个扩展，实验规格 |
 
 ## 执行顺序
 

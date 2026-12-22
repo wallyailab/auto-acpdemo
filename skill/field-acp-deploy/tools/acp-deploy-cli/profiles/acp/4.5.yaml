@@ -4,7 +4,7 @@ profile:
   versionPolicy: major-minor-series
   acpVersion: <acpVersion>
   platformVersion: v<acpVersion>
-  description: ACP 4.5 系列兼容 profile；暂复用 4.4 系列配置（扩展按能力计划选择），完整版本由部署输入注入，实际使用测试后再按差异调整。
+  description: ACP 4.5.x 独立仓库，首个控制平面运行安装器。
   basedOnSeries: "4.4"
   validationStatus: pending-real-world-test
 
@@ -16,6 +16,18 @@ installer:
   setupDir: /root/installer
   setupScript: setup.sh
   initScriptRelativePath: installer/res/init.sh
+  bootstrap:
+    arch: amd64
+    repositoryBase: https://packages.invalid/?bucket=example-bucket
+    requiredComponents:
+    - acp-business
+    - aiops-base
+    - application-catalog
+    - console
+    - console-central
+    - console-marketplace
+    - container-platform
+    - gatewayapi-plugin
   violetAc:
     arch: x86
     platformVersion: v<acpVersion>

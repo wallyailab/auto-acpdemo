@@ -35,7 +35,7 @@ for i in range(150):
  if status.get('installedCSV')==csv and get('csv',csv,*n).get('status',{}).get('phase')=='Succeeded':
   print('Ready',csv);break
  plan=status.get('installPlanRef',{}).get('name')
- if not plan and i in (10,30,60) and any(
+ if not plan and i>0 and i%5==0 and any(
      c.get('reason')=='ConstraintsNotSatisfiable' and 'no operators found in package '+name in c.get('message','')
      for c in status.get('conditions',[])):
   s.run(['kubectl',*n,'annotate',sub,name,'demo.acp/recheck='+str(time.time_ns()),'--overwrite'],check=True)

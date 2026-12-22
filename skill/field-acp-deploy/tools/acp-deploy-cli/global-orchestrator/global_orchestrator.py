@@ -426,6 +426,7 @@ def build_global_extensions_values(
         "type": "global",
         "backend": "kubectl",
         "applyMode": "ssh",
+        "compression": str(get(values,"global.version.acpVersion","")).startswith("4.5."),
         "kubectl": str(get(values, "verify.kubectl", "kubectl") or "kubectl"),
         "kubeconfig": str(get(values, "verify.kubeconfig", "/etc/kubernetes/admin.conf") or "/etc/kubernetes/admin.conf"),
         "host": access_host,
@@ -1672,6 +1673,10 @@ def installer_setup_command(values: dict[str, Any]) -> list[str]:
     setup_dir = installer_setup_dir(values)
     setup_script = str(get(values, "installerHost.setupScript", "setup.sh") or "setup.sh").strip()
     remote_command = f"cd {shlex.quote(setup_dir)} && bash {shlex.quote(setup_script)}"
+    if str(get(values, "global.version.acpVersion", "")).startswith("4.5."):
+        if not get(values, "installerHost.mirror.privateIP", ""):
+            raise ValueError("4.5 缺少外部 Registry")
+        remote_command = f"cd {shlex.quote(setup_dir)} && bash /root/acp45/setup.sh"
     return ssh_command(installer_host_with_ssh(values), values, remote_command)
 
 
@@ -1769,6 +1774,13 @@ def run_init_nodes(values: dict[str, Any], state: dict[str, Any], state_file: Pa
     total_timeout = as_int(get(values, "execution.nodeInitTotalTimeoutSeconds", 0), 0)
     if not total_timeout:
         total_timeout = as_int(get(values, "execution.nodeInitTimeoutSeconds", 120), 120) * (len(targets) + 1) + 600
+    def check_nodes(mode):
+        if apply and profile_version_from_values(values).lstrip("v").startswith("4.5."):
+            script = (ACP_DEPLOY_DIR / "series/4.5/node.sh").read_text()
+            for node in targets:
+                cmd = ssh_command(node, values, "bash -c " + shlex.quote(script) + " -- " + mode)
+                run_child(cmd, 120, "node45-" + mode + "-" + node["ip"], state, state_file)
+    check_nodes("prepare")
     run_child(command, total_timeout, "initNodes", state, state_file)
     if apply and as_bool(get(values, "nodeInit.init.updateCmdline", True), True):
         # init.sh 会重启节点；重启后再次写入唯一 DNS，覆盖镜像/cloud-init
@@ -1802,6 +1814,8 @@ def run_init_nodes(values: dict[str, Any], state: dict[str, Any], state_file: Pa
             run_recorded_command(dns_command, 30, print_output=False)
         update_stage(state, "initNodes", {"sshRecovery": recovered, "resolvConfPostReboot": {"nameserver": dns, "targets": [target["ip"] for target in targets]}})
         save_state(state_file, state)
+
+    check_nodes("check")
 
 
 def run_download_installer(values: dict[str, Any], state: dict[str, Any], state_file: Path, args: argparse.Namespace) -> None:
@@ -2003,7 +2017,7 @@ def prepare_demo_disk(values, nodes, state, state_file, args, verify=False):
         return
     host = installer_host_with_ssh(values)
     controllers = get(values, "global.nodes.controlPlanes", [])
-    if (not master or get(values, "global.version.acpVersion", "") != "4.4.2"
+    if (not master or get(values, "global.version.acpVersion", "") not in ("4.4.1", "4.4.2")
             or len(controllers) != 1 or controllers[0]["ip"] != host["ip"]
             or not any(str(n.get("instanceID")) == master and n["ip"] == host["ip"]
                        and n["role"] == "control-plane" for n in nodes)):
@@ -2047,6 +2061,9 @@ def run_setup_installer(values: dict[str, Any], state: dict[str, Any], state_fil
         update_stage(state, "setupInstaller", {"status": "success", "finishedAt": now_iso()})
         save_state(state_file, state)
         return
+    if str(get(values, "global.version.acpVersion", "")).startswith("4.5."):
+        run_child([sys.executable, str(ACP_DEPLOY_DIR / "series/4.5/registry.py"),
+                   str(resolve_values_path(args.values).resolve())], 5400, "prepareExternalRegistry", state, state_file)
     run_child(command, as_int(get(values, "execution.installerSetupTimeoutSeconds", 600), 600), "setupInstaller", state, state_file)
 
 
@@ -2209,6 +2226,7 @@ def verify_access(values: dict[str, Any]) -> dict[str, Any]:
     host = installer_host_with_ssh(values)
     return {
         "applyMode": "ssh",
+        "compression": str(get(values,"global.version.acpVersion","")).startswith("4.5."),
         "kubectl": str(get(values, "verify.kubectl", "kubectl") or "kubectl"),
         "kubeconfig": str(get(values, "verify.kubeconfig", "") or ""),
         "context": str(get(values, "verify.context", "") or ""),

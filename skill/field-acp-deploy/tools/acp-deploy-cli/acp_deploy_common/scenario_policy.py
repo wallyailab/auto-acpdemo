@@ -52,10 +52,12 @@ def resolve(spec):
         image["imageName"] = inputs.get("osImage") or default_os_image_for_scenario(version, DEFAULT)
     global_spec = result["global"]
     global_spec["version"].update(acpVersion=version, platformVersion="v" + version)
-    global_spec["runtimeValues"]["installerHostIpFromInstanceGroup"] = "global-registry" if registry else "global-master"
+    global_spec["runtimeValues"]["installerHostIpFromInstanceGroup"] = "global-registry" if registry and series != (4, 5) else "global-master"
     for role in ("controlPlanes", "workers"):
         global_spec[role] = template["global"][role]
     result["execution"]["resourceBudget"] = QUOTA.copy()
+    if version in ("4.4.1", "4.4.2", "4.5.1"):
+        result["demoModules"] = spec.get("demoModules", inputs.get("demoModules", ["container","devops"]))
     return result
 
 

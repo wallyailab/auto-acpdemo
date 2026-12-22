@@ -48,6 +48,8 @@ class ModuleTests(unittest.TestCase):
         self.assertEqual(len(run["spec"]["workspaces"]),7)
         for key in ('ai','servicemesh','container,ai'):
             self.assertEqual(plan(key,'4.4.2')['status'],'BLOCKED')
+        self.assertEqual(plan('container','4.5.1')['status'],'READY')
+        self.assertEqual(plan('container,devops','4.5.1')['status'],'READY')
         self.assertEqual(plan('container','4.4.2')['scenario'],'quick-create-democluster')
         self.assertEqual(plan('container,devops','4.4.2')['steps'],graph())
         steps = plan('devops','4.4.2')['steps']

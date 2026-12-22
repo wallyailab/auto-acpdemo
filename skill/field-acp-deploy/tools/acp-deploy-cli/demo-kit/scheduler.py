@@ -1,6 +1,6 @@
 """Run only ready tasks. Keep independent branches moving after a failure."""
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
-from run_progress import now, write
+from run_progress import now, write, read
 
 
 def validate(graph):
@@ -24,7 +24,13 @@ def execute(graph, actions, report, run, workers=5, extension_limit=4, capacity=
     if set(actions) != set(graph):
         raise ValueError("执行步骤和计划不一致")
     rows = {key: dict(status="PENDING", needs=list(deps)) for key, deps in graph.items()}
-    result = dict(run=run, status="RUNNING", started=now(), steps=rows)
+    prior=read(report)
+    attempt=now()
+    if prior.get("run")==run:
+        write(report.parent/"attempts"/attempt.replace(":","-")/"module-status.json",prior)
+    else:
+        prior={}
+    result = dict(run=run, status="RUNNING", started=prior.get("started",attempt),attemptStarted=attempt, steps=rows)
     write(report, result)
     def invoke(name):
         try:
@@ -53,7 +59,9 @@ def execute(graph, actions, report, run, workers=5, extension_limit=4, capacity=
                 elif deps <= {"PASS"} and len(active) < workers:
                     if heavy(name) and sum(heavy(k) for k in active.values()) >= limit:
                         continue
-                    row.update(status="RUNNING", started=now())
+                    from datetime import datetime
+                    start=now()
+                    row.update(status="RUNNING", started=start,dependencyAndQueueSeconds=(datetime.fromisoformat(start)-datetime.fromisoformat(attempt)).total_seconds())
                     active[pool.submit(invoke,name)] = name
             write(report, result)
             if active:
@@ -65,7 +73,9 @@ def execute(graph, actions, report, run, workers=5, extension_limit=4, capacity=
                         rows[name]["errorType"] = type(error).__name__
                     elif name in ("container.verify","devops.delivery") and future.result():
                         rows[name]["url"] = future.result()
-                    rows[name].update(status="FAILED" if error else "PASS", finished=now())
+                    end=now()
+                    rows[name].update(status="FAILED" if error else "PASS", finished=end,executionSeconds=(datetime.fromisoformat(end)-datetime.fromisoformat(rows[name]["started"])).total_seconds())
+                    write(report,result)
     result.update(status="BLOCKED" if failures else "PASS", finished=now())
     write(report, result)
     if failures:

@@ -31,6 +31,14 @@ def require(ok, msg):
 
 
 inventory = guard.demo_inventory(read(job / "spec.yaml")["acpVersion"])
+policy45 = None
+if inventory.version.startswith("4.5."):
+    policy45 = read(inventory.prometheus_template.parent / "demo.yaml")
+    (registry_host,) = [r["privateIP"] for r in read(job / "instances-state.json")["instances"]
+                        if r["groupKey"] == "global-registry"]
+    if step not in ("reserve", "allocate", "prefetch"):
+        conf = read(job / f"global-values-{run}.yaml")["global"]["registry"]
+        require(conf["domain"] == registry_host and policy45["registry"] == "external", "外部仓库与任务不符")
 resolve = partial(guard.resolve, inventory=inventory)
 expected_version = partial(guard.expected_version, inventory=inventory)
 package_actions = partial(guard.package_actions, inventory=inventory)
@@ -68,7 +76,9 @@ def call(*a, **kw):
     sp.run([sys.executable, *a], check=True, **kw)
 
 
-from batches import parallel
+from batches import parallel, transport
+from transfer import slot
+transport(out.parent)
 from run_progress import stage, write
 from placement import placement
 from reconcile import reserve_once
@@ -185,11 +195,10 @@ if step == "operators":
     if cache.exists():
         source.write_bytes(cache.read_bytes())
     packages = resolve(uploads, source) if uploads else {}
-    pending = []
-    for name in requested:
+    def prepare_extension(name):
         if actions[name] == "installed" or name == "metallb-operator":
             print(name, actions[name], flush=True)
-            continue
+            return None
         if name == "metallb" and actions[name] == "catalog":
             module = json.loads(ssh("kubectl get moduleplugin metallb -o json"))
             require(any(c["version"] == expected_version(name)
@@ -212,6 +221,8 @@ if step == "operators":
             raw = raw.replace("envoy-gateway-operator", name).replace("envoy-gateway-system", target)
         v = yaml.safe_load(raw)
         v["acpVersion"] = inventory.version
+        if policy45:
+            v["registry"]["address"] = registry_host
         if name in STORAGE:
             v["extensions"]["operators"][0].update(
                 channel="alpha" if name == "topolvm-operator" else "stable", source="platform")
@@ -253,60 +264,87 @@ if step == "operators":
         if name in STORAGE:
             op.update(subscriptionName=name, installPlanApproval="Manual", targetNamespaces="")
         op["push"]["enabled"] = upload
+        v.setdefault("run",{})["pollIntervalSeconds"]=5
+        if upload:
+            wd="/root/acp-extensions/"+run+"/"+name
+            ssh("mkdir -p "+shlex.quote(wd))
+            v["violet"]["workingDirectory"]=wd
         path = out / ("values-" + name + ".yaml")
         path.write_text(yaml.safe_dump(v))
         if not upload:
-            pending.append((name, plugin, path, os.environ.copy(), op))
-            continue
+            return name, plugin, path, os.environ.copy(), op
         url = packages[name]["url"]
         print("stage", name, flush=True)
-        download(archive, url)
+        with slot(out,name,"prepare",4):
+            download(archive, url)
         env = os.environ.copy()
         import base64
 
-        reg = json.loads(
+        reg = None if policy45 else json.loads(
             ssh("kubectl get secret registry-admin -n cpaas-system -o json")
         )["data"]
         for k in ["username", "password"]:
             env["ACP_PLATFORM_" + k.upper()] = read(job / f"global-values-{run}.yaml")[
                 "global"
             ]["admin"][k]
-            env["ACP_REGISTRY_" + k.upper()] = base64.b64decode(reg[k]).decode()
-        # First push can install the shared Violet executable on the master.
-        import fcntl
-        with (out / "violet.lock").open("a") as handle:
-            fcntl.flock(handle, fcntl.LOCK_EX)
-            call("cluster-extensions/cluster_extensions.py", "--values", path,
-                 "--step", "push", "--yes", env=env)
-        pending.append((name, plugin, path, env, op))
-    for name, plugin, path, env, op in pending:
-        if name in guard.FOUNDATION_PACKAGES + ["topolvm-operator"]:
-            continue  # StorageFoundation owns these subscriptions.
-        if not plugin:
-            ssh(f"for i in {{1..60}}; do kubectl get packagemanifest {name} >/dev/null 2>&1 && exit 0; sleep 5; done; exit 1")
-            expected = expected_version(name)
-            channel = op["channel"]
-            manifest = json.loads(ssh(f"kubectl get packagemanifest {name} -o json"))
-            selected, = [row for row in manifest["status"]["channels"] if row["name"] == channel]
-            csv_name = name + "." + expected
-            known = {selected["currentCSV"]} | {e["name"] for e in selected.get("entries", [])}
-            require(csv_name in known, f"目录未提供本次上传版本 {csv_name}")
-            current = ssh("kubectl -n " + op["namespace"] + " get subscription.operators.coreos.com " +
-                          op["subscriptionName"] + " --ignore-not-found -o jsonpath='{.status.installedCSV}'")
-            require(not current or current == csv_name, f"现有订阅版本不一致 {current}")
-            values = read(path)
-            values["extensions"]["operators"][0]["startingCSV"] = csv_name
-            path.write_text(yaml.safe_dump(values))
-        if name in STORAGE:
-            ssh("kubectl get ns " + op["namespace"] + " || kubectl create ns " + op["namespace"])
-        for phase in ("apply", "wait", "verify"):
-            call("cluster-extensions/cluster_extensions.py", "--values", path,
-                 "--step", phase, "--yes", env=env)
-        if not plugin:
-            ssh("kubectl -n " + op["namespace"] + " get csv " + shlex.quote(csv_name) + " --no-headers | grep Succeeded")
-            installed = ssh("kubectl -n " + op["namespace"] + " get subscription.operators.coreos.com " +
-                            op["subscriptionName"] + " -o jsonpath='{.status.installedCSV}'")
-            require(installed == csv_name, "安装版本与上传包不一致")
+            env["ACP_REGISTRY_" + k.upper()] = (
+                (conf["username"] if k == "username" else (job / "registry-password").read_text().strip())
+                if policy45 else base64.b64decode(reg[k]).decode())
+        env["ACP_TRANSFER_DIR"]=str(out)
+        env["ACP_TRANSFER_LIMIT"]="2"
+        call("cluster-extensions/cluster_extensions.py", "--values", path,
+             "--step", "push", "--yes", env=env)
+        return name, plugin, path, env, op
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=4) as workers:
+        futures={name:workers.submit(prepare_extension,name) for name in requested}
+        def ready_entries():
+            for name in requested:
+                if name=="acp-storage-operator":
+                    for dep in guard.FOUNDATION_PACKAGES:
+                        if dep in futures:
+                            futures[dep].result()
+                yield futures[name].result()
+        for entry in ready_entries():
+            if not entry:
+                continue
+            name, plugin, path, env, op=entry
+            if name in guard.FOUNDATION_PACKAGES + ["topolvm-operator"]:
+                continue  # StorageFoundation owns these subscriptions.
+            if not plugin:
+                ssh(f"for i in {{1..60}}; do kubectl get packagemanifest {name} >/dev/null 2>&1 && exit 0; sleep 5; done; exit 1")
+                expected = expected_version(name)
+                channel = op["channel"]
+                manifest = json.loads(ssh(f"kubectl get packagemanifest {name} -o json"))
+                selected, = [row for row in manifest["status"]["channels"] if row["name"] == channel]
+                csv_name = name + "." + expected
+                known = {selected["currentCSV"]} | {e["name"] for e in selected.get("entries", [])}
+                require(csv_name in known, f"目录未提供本次上传版本 {csv_name}")
+                current = ssh("kubectl -n " + op["namespace"] + " get subscription.operators.coreos.com " +
+                              op["subscriptionName"] + " --ignore-not-found -o jsonpath='{.status.installedCSV}'")
+                require(not current or current == csv_name, f"现有订阅版本不一致 {current}")
+                values = read(path)
+                values["extensions"]["operators"][0]["startingCSV"] = csv_name
+                path.write_text(yaml.safe_dump(values))
+            if name in STORAGE:
+                ssh("kubectl get ns " + op["namespace"] + " || kubectl create ns " + op["namespace"])
+            for phase in ("apply", "wait", "verify"):
+                try:
+                    call("cluster-extensions/cluster_extensions.py", "--values", path,
+                         "--step", phase, "--yes", env=env)
+                except sp.CalledProcessError:
+                    if phase != "verify":
+                        raise
+                    # Managed Operators can create child Pods after the first Ready snapshot.
+                    # Wait again, then require the same full verification to pass.
+                    for retry_phase in ("wait", "verify"):
+                        call("cluster-extensions/cluster_extensions.py", "--values", path,
+                             "--step", retry_phase, "--yes", env=env)
+            if not plugin:
+                ssh("kubectl -n " + op["namespace"] + " get csv " + shlex.quote(csv_name) + " --no-headers | grep Succeeded")
+                installed = ssh("kubectl -n " + op["namespace"] + " get subscription.operators.coreos.com " +
+                                op["subscriptionName"] + " -o jsonpath='{.status.installedCSV}'")
+                require(installed == csv_name, "安装版本与上传包不一致")
 if step == "disks":
     from concurrent.futures import ThreadPoolExecutor
 
@@ -341,7 +379,7 @@ if step == "disks":
                         "bash",
                         "-s",
                         "--",
-                        str(70 * 1024**3),
+                        str((policy45["workerDiskGiB"] if policy45 else 70) * 1024**3),
                         mode,
                         a,
                         b,
@@ -459,7 +497,7 @@ if step in ["network", "lb", "gateway"]:
         )
         apply(proxy, gw, route)
         wait(
-            f"kubectl -n {ns} wait --for=condition=Programmed gateway/acp-demo-gateway --timeout=8s"
+            f"kubectl -n {ns} wait --for=condition=Programmed gateway/acp-demo-gateway --timeout=60s"
         )
 from container import storage as management
 
@@ -498,7 +536,7 @@ if step == "storage":
         call(__file__, run, "disks")
         path.write_text(yaml.safe_dump(cr))
         ssh("kubectl create -f -", yaml.safe_dump(cr))
-    wait("kubectl -n nativestor-system wait --for=condition=Ready storagecluster/topolvm --timeout=10s")
+    wait("kubectl -n nativestor-system wait --for=condition=Ready storagecluster/topolvm --timeout=90s")
     management.groups(get("storagecluster topolvm", management.NS), workers)
     backend = get("topolvmcluster topolvm", management.NS)
     (out/"topolvm.yaml").write_text(yaml.safe_dump(backend))
@@ -851,6 +889,10 @@ if step == "deploy":
                     item["diagnostics"] = "无法读取 Pod 状态"
                 save()
                 break
+            if command=="verify-network":
+                url="http://"+str(ipaddress.IPv4Address(read(out/"reservation.json")["ip"]))+"/"
+                write(out.parent/"web-ready.json",dict(run=run,url=url,status="PASS",finished=datetime.now(timezone.utc).isoformat()))
+                print("Web Demo 已通过外部验收",url,flush=True)
             item["status"] = "PASS"
             item["finished"] = datetime.now(timezone.utc).isoformat()
             save()

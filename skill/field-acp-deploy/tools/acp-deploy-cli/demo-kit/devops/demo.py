@@ -16,6 +16,8 @@ HERE=Path(__file__).resolve().parent
 KIT=HERE.parent
 CLI=KIT.parent
 sys.path.insert(0,str(KIT))
+sys.path.insert(0,str(CLI))
+sys.path.insert(0,str(CLI/'series/4.5'))
 from batches import transport
 from run_progress import read, write
 from scheduler import execute
@@ -73,12 +75,23 @@ class Cluster:
         for ip in self.workers+[self.master]:
             ipaddress.IPv4Address(ip)
         a,b,c,d=self.workers
-        self.registry=self.master+':11443'
+        self.version=yaml.safe_load((job/'spec.yaml').read_text())['acpVersion'].lstrip('v')
+        if self.version=='4.5.1':
+            from registry45 import external
+            self.registry,self.auth=external(job,self.values,rows)
+        else:
+            self.registry=self.master+':11443'
         self.git='http://'+c+':30083'
         self.harbor=b+':30082'
         self.nexus='http://'+a+':30081'
         self.sonar='http://'+a+':30090'
         self.pipeline,self.runobj=manifests(self.registry,self.git,self.harbor,d,'main')
+        if self.version=='4.5.1':
+            task=self.pipeline['spec']['tasks'][0]['taskSpec']
+            build,=[s for s in task['steps'] if s['name']=='build-publish']
+            task.setdefault('volumes',[]).append(dict(name='base-auth',secret=dict(secretName='global-registry-auth')))
+            build.setdefault('volumeMounts',[]).append(dict(name='base-auth',mountPath='/var/run/base-auth',readOnly=True))
+            build['script']=build['script'].replace('pull --tls-verify=false','pull --authfile /var/run/base-auth/.dockerconfigjson --tls-verify=false')
         self.ext=Extensions(self)
         self.next_probe=0
 
@@ -235,10 +248,22 @@ print(api('GET','/projects/'+str(project)+'/repository/branches/main')['commit']
         self.runobj['spec']['params'][0]['value']=revision
         name=self.ssh('kubectl create -f - -o name',json.dumps(self.runobj))
         print(name,flush=True)
-        self.ssh('kubectl -n acp-java wait --for=condition=Succeeded --timeout=30m '+shlex.quote(name))
+        self.ssh('bash -s -- '+shlex.quote(name), """set -eu
+deadline=$((SECONDS+1800))
+while (( SECONDS < deadline )); do
+    state=$(kubectl -n acp-java get "$1" --request-timeout=10s -o 'jsonpath={.status.conditions[?(@.type=="Succeeded")].status}')
+    case "$state" in
+        True) exit 0 ;;
+        False) echo "PipelineRun $1 failed" >&2; exit 1 ;;
+    esac
+    sleep 5
+done
+echo "PipelineRun $1 timed out" >&2
+exit 1
+""")
         if json.loads(self.ssh('curl -fsS '+url+'version'))['commit']!=revision:
             raise RuntimeError('页面版本与 GitLab 不一致')
-        write(self.folder/'java-acceptance.json',dict(run=self.run,status='PASS',url=url,commit=revision,pipelineRun=name))
+        write(self.folder/'java-acceptance.json',dict(run=self.run,status='PASS',finished=__import__('run_progress').now(),url=url,commit=revision,pipelineRun=name))
         print('Java Demo 已就绪',url,flush=True)
         return url
 
@@ -269,8 +294,8 @@ def deploy(run, container=True, status=False):
         raise ValueError('任务号无效')
     job=CLI/'global-orchestrator/jobs'/run
     spec=yaml.safe_load((job/'spec.yaml').read_text())
-    if (spec.get('scenarioKey') or spec.get('scenario',{}).get('key'))!='quick-create-democluster' or spec['acpVersion'].lstrip('v')!='4.4.2':
-        raise ValueError('仅支持 4.4.2 默认单集群任务')
+    if (spec.get('scenarioKey') or spec.get('scenario',{}).get('key'))!='quick-create-democluster' or spec['acpVersion'].lstrip('v') not in ('4.4.1','4.4.2','4.5.1'):
+        raise ValueError('仅支持 4.4.1、4.4.2 和 4.5.1 默认单集群任务')
     folder=CLI/'submissions'/run
     report=folder/'module-status.json'
     if status:
@@ -288,10 +313,12 @@ def deploy(run, container=True, status=False):
     folder.mkdir(parents=True,exist_ok=True)
     with (folder/'modules.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        from acp_deploy_common.series_plan import preflight
+        preflight(spec["acpVersion"],delivery=True)
         transport(folder)
         c=Cluster(run,folder,container)
         c.project()
-        steps=graph(container)
+        steps=graph(container,c.version)
         ops=actions(c,steps,phase=='success')
         def reconcile(name):
             # Re-read the cluster, never repeat a push or approve a different version.
