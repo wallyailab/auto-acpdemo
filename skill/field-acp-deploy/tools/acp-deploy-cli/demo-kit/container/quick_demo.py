@@ -5,7 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import argparse
 from batches import parallel, transport
-from run_progress import monitor, stage
+from run_progress import monitor, stage, begin_attempt
 from image_prep import prepare, preflight, WEB
 import ipaddress
 import json
@@ -239,7 +239,7 @@ def main():
                     status=status,
                     updated=now.isoformat(),
                     started=started.isoformat(),
-                    attemptStarted=attempt_started.isoformat(),
+                    attemptId=attempt_id, attemptStarted=attempt_started.isoformat(),
                     attemptSeconds=round((now-attempt_started).total_seconds(), 1),
                     elapsedSeconds=round((now-started).total_seconds(), 1),
                     **extra,
@@ -261,6 +261,7 @@ def main():
 
     with exclusive(target), monitor(target, job, report_health):
         from run_progress import read, write
+        attempt_id = os.getenv("ACP_DEMO_ATTEMPT") or begin_attempt(target)
         prior = read(result)
         attempt_started = started = datetime.now(timezone.utc)
         if prior.get("run") == run and prior.get("status") == "BLOCKED":
@@ -277,9 +278,9 @@ def main():
                 "缺少 Relay 环境变量",
             )
             invoke(KIT / "package_guard.py", target / "dependencies", version)
-            from demo_resources import ensure
+            from batches import web_inputs
             def fetch():
-                ensure(profile="web")
+                web_inputs(target)
                 preflight()
 
             def check_nodes():
@@ -368,7 +369,7 @@ def main():
 
             def dependencies():
                 invoke(KIT / "global-demo.py", run, "deploy",
-                       env=dict(os.environ, ACP_DEMO_IMAGE_GATE=str(gate), ACP_DEMO_IDENTITY=identity))
+                       env=dict(os.environ, ACP_DEMO_ATTEMPT=attempt_id, ACP_DEMO_IMAGE_GATE=str(gate), ACP_DEMO_IDENTITY=identity))
 
             def workloads():
                 with stage(target, "node-images"):
@@ -405,6 +406,7 @@ def main():
             require(summary["acceptance"] == "PASS", "实时验收未通过 " + json.dumps(summary))
             final_snapshot = summary
             record(**candidate)
+            write(target/"web-ready.json", dict(run=run,attemptId=attempt_id,url=url,status="PASS",finished=datetime.now(timezone.utc).isoformat()))
             print(url)
         except BaseException:
             record("BLOCKED")

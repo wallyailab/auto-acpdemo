@@ -22,6 +22,7 @@ if [ "$REV" != main ]; then
   git -c safe.directory=/workspace/source checkout --detach "$REV"
 fi
 git -c safe.directory=/workspace/source rev-parse HEAD > .revision
+printf %s "$(cat .revision)" > "$(results.revision.path)"
 ''',env=[dict(name='REPO',value=git+'/root/java-board.git'),dict(name='REV',value='$(params.revision)')])
     step('test-package',maven,'''
 mvn -B -ntp -Dmaven.repo.local=/workspace/maven-cache/repository -s /workspace/maven/settings.xml clean verify
@@ -39,6 +40,7 @@ base={hub}maven@sha256:e2e526cd54c935bd1ced259407009adc3b3d4325976965b0166dbd9d1
 buildah --storage-driver=vfs pull --tls-verify=false "$base"
 buildah --storage-driver=vfs bud --pull=never --isolation=chroot --build-arg BASE="$base" --build-arg COMMIT="$(cat .revision)" -t "$image" .
 buildah --storage-driver=vfs push --authfile /workspace/harbor/config.json --tls-verify=false --digestfile digest "$image" "docker://$image"
+printf %s "$(cat digest)" > "$(results.digest.path)"
 ''')
     step('rollout',hub+'kubectl:v1.33',f'''
 export KUBECONFIG=/workspace/k8s/kubeconfig
@@ -56,6 +58,9 @@ kubectl -n acp-java rollout status deploy/java-board --timeout=180s
               taskSpec=dict(params=[param],workspaces=ws,steps=steps))
     pipeline=dict(apiVersion='tekton.dev/v1',kind='Pipeline',metadata=dict(name=NAME,namespace=NS),
                   spec=dict(params=[param],workspaces=ws,tasks=[task]))
+    task["taskSpec"]["results"]=[dict(name=k,type="string") for k in ("revision","digest")]
+    pipeline["spec"]["results"]=[dict(name=k,type="string",value="$(tasks.delivery.results."+k+")")
+                                 for k in ("revision","digest")]
     volumes=[dict(name='source',emptyDir={})]
     for k,c in CONFIG.items():
         attrs={'connector.name':'java-'+k,'connector.namespace':NS,'configuration.names':c}

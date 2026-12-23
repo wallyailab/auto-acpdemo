@@ -9,6 +9,22 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 
+def web_inputs(folder):
+    """Reuse only this job's verified prefetch; verify bytes again after locking."""
+    import fcntl
+    import demo_resources as resources
+    from run_progress import read, write
+    marker=folder/"verified-web.json"
+    with (folder/"web-inputs.lock").open("a") as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        expected=dict(run=folder.name,lock=resources.digest(resources.LOCK))
+        if read(marker)==expected and all(resources.valid(*pair) for pair in resources.targets("web").values()):
+            return
+        resources.ensure(profile="web")
+        resources.ensure(check=True,profile="web")
+        write(marker,expected)
+
+
 def parallel(tasks):
     with ThreadPoolExecutor(max_workers=len(tasks)) as pool:
         futures = [pool.submit(task) for task in tasks]
@@ -74,3 +90,36 @@ def wait_for_images(gate, command):
         if command not in {"hpa", "pvc", "verify-network"} or gate.exists():
             return
         time.sleep(2)
+
+
+def ready_extensions(requested, prepare, install, foundation):
+    """Consume completed packages independently, observing real install prerequisites."""
+    from concurrent.futures import wait, FIRST_COMPLETED
+    need={"acp-storage-operator":set(foundation),
+          "envoy-gateway-operator":{"gatewayapi-plugin"},
+          "metallb":{"metallb-operator"}}
+    remaining=set(requested)
+    ready={}
+    done=set()
+    errors={}
+    with ThreadPoolExecutor(max_workers=4) as staging, ThreadPoolExecutor(max_workers=3) as applying:
+        active={staging.submit(prepare,k):(k,False) for k in remaining}
+        while active:
+            for task in wait(active,return_when=FIRST_COMPLETED).done:
+                name,applied=active.pop(task)
+                try:
+                    result=task.result()
+                except Exception as exc:
+                    errors[name]=exc
+                else:
+                    if applied:
+                        done.add(name)
+                    else:
+                        ready[name]=result
+            for name in tuple(ready):
+                if (need.get(name,set()) & remaining) <= done:
+                    active[applying.submit(install,ready.pop(name))]=(name,True)
+    if errors:
+        raise RuntimeError("扩展失败 "+", ".join(sorted(errors))) from next(iter(errors.values()))
+    if ready:
+        raise ValueError("扩展依赖未满足 "+", ".join(sorted(ready)))

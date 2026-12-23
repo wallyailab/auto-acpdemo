@@ -12,7 +12,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, AskUserQuestion, TaskCreate,
 
 所有 Demo 预置镜像均通过 GitHub 分发。4.4.x 系列共用镜像准备流程，按资源锁校验镜像，平台使用目标补丁对应的安装包。新增镜像需登记名称、平台、OCI 摘要和文件 SHA256。每份镜像独立完整，所需运行工具在发布前放进镜像。禁止分片、LFS 指针、在目标节点构建或安装工具来补齐镜像。发布前用 release/test-oci.sh 逐个导入并实际运行。节点仅用现有 containerd 和 CRI 验收。镜像冲突、摘要错误或运行时不可用时明确报错，禁止回退公网。流水线现场构建的应用版本仍发布到 Harbor。
 
-资源由公开仓库 [auto-acpdemo 资源分支](https://github.com/wallyailab/auto-acpdemo/tree/4.4.2) 提供。新部署机需安装 Git 并可通过 HTTPS 匿名读取该仓库。每次预取、部署和续跑都从 GitHub 下载所选资源，按锁定提交校验清单和文件 SHA256。Web 使用 web。Java 示例源码在 demo-kit/devops/java，工具和构建镜像来自对应官方安装包。无须预置缓存，下载或校验失败即停止，禁止回退本地副本。凭据只在部署环境提供，禁止提交真实密钥或渲染后的 Secret。
+资源由公开仓库 [auto-acpdemo 资源分支](https://github.com/wallyailab/auto-acpdemo/tree/4.4.2) 提供。新部署机需安装 Git 并可通过 HTTPS 匿名读取该仓库。新任务从 GitHub 获取资源。同一任务若已完成预取，核对资源锁和逐个文件的 SHA256 后复用；缺失或损坏时重新下载。Web 使用 web。Java 示例源码在 demo-kit/devops/java，工具和构建镜像来自对应官方安装包。无须预置缓存，下载或校验失败即停止，禁止回退本地副本。凭据只在部署环境提供，禁止提交真实密钥或渲染后的 Secret。
 
 维护 ACP-AUTODEMO 时按用户通知更新 GitHub。维护者在源项目核对镜像清单和配套文件，配置与脚本仅随 Skill 发布后运行 `python3 release/sync_demo.py --push`，核对远端 4.4.2 分支和本地锁后再打包验证。普通部署只读仓库。
 
@@ -41,7 +41,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, AskUserQuestion, TaskCreate,
 
 ## Demo 模块选择
 
-先读[模块入口](tools/acp-deploy-cli/demo-kit/README.md)和[Java 工具链](tools/acp-deploy-cli/demo-kit/devops/README.md)。默认 demoModules 为 [container, devops]，保留 default-demo.enabled。只选容器时显式设置 [container]。纯平台任务不写标记。已有环境按目标版本和原任务号补装指定模块，不重复申请服务器。容器与工具链同时调度，存储依赖按就绪状态放行。每个包单独工作目录，容器扩展最多四路准备，两个模块合计最多两路推送，初始化互斥。按 web-ready、java-acceptance 分别报告入口，直到整单结束。
+先读[模块入口](tools/acp-deploy-cli/demo-kit/README.md)和[Java 工具链](tools/acp-deploy-cli/demo-kit/devops/README.md)。默认 demoModules 为 [container, devops]，保留 default-demo.enabled。只选容器时显式设置 [container]。只选 Java 时设置 [devops] 并保留标记，跳过容器 HAVIP 和 Web 预取。用户要求完整触发验收才启用 devopsAcceptance: full，已有平台补装时使用 --full-acceptance。纯平台任务不写标记。已有环境按目标版本和原任务号补装指定模块，不重复申请服务器。容器与工具链同时调度，存储依赖按就绪状态放行。每个包单独工作目录，容器扩展最多四路准备，两个模块合计最多两路推送，初始化互斥。按 web-ready、java-acceptance 分别报告入口，直到整单结束。
 
 ## TopoLVM 安装与交付
 
@@ -57,7 +57,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, AskUserQuestion, TaskCreate,
 
 1. **核对目标。** 用户要一套新 Demo 时，默认场景为 `quick-create-democluster`。两个系列默认使用 Kylin V11，提交前核对预览和 spec 的 imageName，向用户报告。不得静默切换系统。已有本次任务则沿用 runId，避免重复开机。仅创建平台时止于平台验收。其他版本或明确指定的场景见[平台运维细则](references/operations-routing.md)。
 2. **离线预检。** 组合计划执行 `python3 demo-kit/modules.py plan --version "$version"`。容器检查执行 `python3 demo-kit/quick_demo.py plan --version "$version"`。按[场景流程](references/scenario-workflow.md)和[凭据说明](references/ctyun-relay-credentials.md)核对云账号、资源归属、剩余配额、SSH 密钥及网络。用完整补丁版本，禁止混用包。
-3. **创建平台。** 完整默认 Demo 须在 start 前创建 `submissions/$id/default-demo.enabled`，纯平台任务不创建。实例网络信息返回后同阶段申请并绑定 MetalLB HAVIP。Global 安装期间从 GitHub 预取 Web 镜像，同时从内网预取独立扩展包。推送扩展包前仍需核对 Absent。按[快速部署](references/quick-start.md)生成独立 spec 并通过任务管理器启动。持续跟踪平台安装和演示验收，进度反馈沿用[跟踪规则](references/operations-routing.md#部署进度反馈)。仅查询时返回快照，不重提任务。
+3. **创建平台。** 完整默认 Demo 须在 start 前创建 `submissions/$id/default-demo.enabled`，纯平台任务不创建。包含容器时，实例网络信息返回后同阶段申请并绑定 MetalLB HAVIP。Global 安装期间从 GitHub 预取 Web 镜像，同时从内网预取独立扩展包。推送扩展包前仍需核对 Absent。按[快速部署](references/quick-start.md)生成独立 spec 并通过任务管理器启动。持续跟踪平台安装和演示验收，进度反馈沿用[跟踪规则](references/operations-routing.md#部署进度反馈)。仅查询时返回快照，不重提任务。
 4. **自动部署与跟踪。** 启用默认 Demo 后，任务管理器在 Global 验收成功后立即执行同一任务的 `deploy-demo`，直至 Demo 验收完成。无需 Agent 二次启动。首次查询后按[跟踪规则](references/operations-routing.md#部署进度反馈)持续使用 status --wait-report，每五分钟在当前对话主动发送进度，跨阶段和排障时不重置计时。首次收到 globalAccess 时立即在当前对话给出完整可点击的控制台 URL、登录文件链接和 VPN 提示，说明 Demo 继续部署。不要等待五分钟或最终验收，不展示明文密码，不等待用户确认。后续每 300 秒只读汇报，部署阶段由程序独立推进。失败后核对任务状态和日志，按[快速部署](references/quick-start.md)恢复。这一步会初始化经核验的 Worker 空数据盘、部署并验证默认应用和网关、重建演示用有状态 Pod。中断后检查本次台账与现场状态，再按[分阶段手册](tools/acp-deploy-cli/demo-kit/container/dependencies.md)恢复。
 5. **按实测交付。** 组合任务核对任务成功、module-status.json、容器 acceptance.json 及 Java 发布版本验收。只交付通过的模块，单项成功不等于整单成功。单选时只核对所选模块。
 

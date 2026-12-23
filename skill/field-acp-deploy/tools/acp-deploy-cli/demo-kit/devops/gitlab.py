@@ -9,7 +9,9 @@ def gitlab(url):
         r=session.request(method,url+'/api/v4'+path,json=data or None,timeout=40)
         if r.status_code==404 and method=='GET': return None
         if not r.ok:raise RuntimeError((path,r.status_code,list(r.json().keys())))
-        return r.json()
+        if path.endswith('/test/push'):
+            return {}
+        return r.json() if r.content else {}
     return api
 def seed(url,files):
     api=gitlab(url)

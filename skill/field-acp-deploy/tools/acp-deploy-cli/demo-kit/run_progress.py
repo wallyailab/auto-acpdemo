@@ -27,7 +27,7 @@ def read(path):
 @contextmanager
 def stage(folder, key):
     path = folder / "timings" / (key + ".json")
-    row = dict(started=now(), status="RUNNING")
+    row = dict(started=now(), status="RUNNING",attemptId=read(folder/"current-attempt.json").get("id"))
     write(path, row)
     try:
         yield
@@ -74,7 +74,7 @@ def stage_rows(folder, state, stamp):
         end = row.get("finished") or row.get("finishedAt")
         if status.lower() == "running":
             end = None
-            if state.get("status") == "failed" or read(folder / "acceptance.json").get("status") == "BLOCKED":
+            if state.get("status") == "failed" or current(folder,folder / "acceptance.json").get("status") == "BLOCKED":
                 status = "INTERRUPTED"
         def parsed(value):
             return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
@@ -83,14 +83,16 @@ def stage_rows(folder, state, stamp):
     for key, row in state.get("stages", {}).items():
         add(key, row)
     for path in sorted((folder / "timings").glob("*.json")):
-        add(path.stem, read(path))
-    for key, branch in read(folder / "dependencies/result.json").get("checks", {}).items():
+        value=current(folder,path)
+        if value:
+            add(path.stem,value)
+    for key, branch in current(folder,folder / "dependencies/result.json").get("checks", {}).items():
         for row in branch.get("stages", []):
             add(key + "/" + row["command"], row)
-    modules=read(folder/"module-status.json")
+    modules=current(folder,folder/"module-status.json")
     for key,row in modules.get("steps",{}).items():
         add("module/"+key,row)
-    receipt=read(folder/"acceptance.json")
+    receipt=current(folder,folder/"acceptance.json")
     demo=rows.get("deploy-demo")
     if demo and demo["started"]:
         starts=[demo["started"]]+[v["started"] for v in (modules,receipt) if v.get("started")]
@@ -100,20 +102,40 @@ def stage_rows(folder, state, stamp):
         demo["seconds"]=int((datetime.fromisoformat((demo["finished"] or stamp).replace("Z","+00:00"))-datetime.fromisoformat(first.replace("Z","+00:00"))).total_seconds())
     return rows
 
+def begin_attempt(folder):
+    from uuid import uuid4
+    attempt = uuid4().hex
+    for key in ("web-ready","java-acceptance","acceptance","storage-state","verification"):
+        prior=read(folder/(key+".json"))
+        if prior:
+            write(folder/"attempts"/attempt/("previous-"+key+".json"),prior)
+    write(folder/"current-attempt.json",dict(id=attempt,started=now()))
+    return attempt
+
+
+def current(folder, path):
+    item=read(path)
+    active=read(folder/"current-attempt.json").get("id")
+    return item if not active or item.get("attemptId")==active else {}
+
+
 def milestones(folder):
     result={}
     for file in ("web-ready","java-acceptance","acceptance"):
-        info=read(folder/(file+".json"))
+        info=current(folder, folder/(file+".json"))
         if info.get("run")==folder.name and info.get("status")=="PASS":
             result[file]=dict(status="PASS",url=info.get("url"),finished=info.get("finished") or info.get("updated"))
-    for key,branch in read(folder/"dependencies/result.json").get("checks",{}).items():
+    for key,branch in current(folder,folder/"dependencies/result.json").get("checks",{}).items():
         if branch.get("status") in ("PASS","BLOCKED"):
             result[key]=dict(status=branch["status"],finished=(branch.get("stages") or [{}])[-1].get("finished"))
-    for key,row in read(folder/"module-status.json").get("steps",{}).items():
+    for key,row in current(folder,folder/"module-status.json").get("steps",{}).items():
         if row.get("status") in ("PASS","FAILED","BLOCKED"):
             result["module/"+key]=dict(status=row["status"],finished=row.get("finished"),url=row.get("url"))
+    for mode,row in current(folder,folder/"verification.json").get("checks",{}).items():
+        if row.get("status") in ("PASS","FAILED"):
+            result["verification/"+mode]=dict(status=row["status"],finished=row.get("finished"))
     for path in (folder/"timings").glob("*.json"):
-        row=read(path)
+        row=current(folder,path)
         if row.get("status") in ("PASS","BLOCKED"):
             result[path.stem]=dict(status=row["status"],finished=row.get("finished"))
     return result
@@ -128,7 +150,7 @@ def render(folder, job, health=None):
     snapshot["milestones"]=milestones(folder)
     if health:
         try:
-            snapshot["health"] = health(read(folder / "acceptance.json"))
+            snapshot["health"] = health(current(folder,folder / "acceptance.json"))
         except Exception:
             snapshot["health"] = dict(liveHealth="UNKNOWN", acceptance="BLOCKED")
     lines = [f"# {folder.name} · {stamp}", ""]
@@ -151,7 +173,13 @@ def render(folder, job, health=None):
     for key, status in {**live.get("live", {}), **live.get("applications", {})}.items():
         lines.append(f"| {key} | {status} | — |")
     if live:
-        lines.append("\n验收 " + live["acceptance"])
+        lines.append("\n容器验收 " + live["acceptance"])
+    verification=current(folder,folder/"verification.json")
+    for key,item in verification.get("checks",{}).items():
+        lines.append(f"- Java {key} · {item['status']}")
+    modules=current(folder,folder/"module-status.json")
+    if modules:
+        lines.append("模块汇总 " + modules["status"])
     write(folder / "stage-timings.json", rows)
     write(folder / "progress.md", "\n".join(lines) + "\n")
     write(folder / "progress.json", snapshot)

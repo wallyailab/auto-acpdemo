@@ -23,6 +23,13 @@ def merge(base, override):
     return base
 
 
+def modules(value):
+    order = ("container", "devops")
+    if not isinstance(value, list) or not value or any(x not in order for x in value):
+        raise ValueError("demoModules 只接受非空的 container、devops 列表")
+    return [x for x in order if x in value]
+
+
 def resolve(spec):
     keys = {k for k in (spec.get("scenarioKey"), (spec.get("scenario") or {}).get("key")) if k}
     if len(keys) > 1:
@@ -47,6 +54,27 @@ def resolve(spec):
     cloud["groups"] = [g for g in groups if registry or g["key"] != "global-registry"]
     for group in cloud["groups"]:
         group["attachDataDisks"][0]["sizeGiB"] = size
+    for source in (inputs, spec, spec.get("cloudInstances",{})):
+        invalid=set(source)&{"workerCount","masterCount","registryCount","nodeCount","cpu","memoryGiB","diskGiB","dataDiskGiB","systemDiskGiB"}
+        if invalid:
+            raise ValueError("无法应用简写规格 "+",".join(sorted(invalid))+"，请使用 cloudInstances.groups 或 custom 场景")
+    supplied = spec.get("cloudInstances", {}).get("groups", inputs.get("groups"))
+    if supplied is not None:
+        expected = cloud["groups"]
+        if (not isinstance(supplied,list) or not all(isinstance(g,dict) for g in supplied)
+                or [g.get("key") for g in supplied] != [g["key"] for g in expected]):
+            raise ValueError("默认场景的节点组不符，调整规模请使用 custom 场景")
+        for base, override in zip(expected,supplied):
+            unknown=set(override)-set(base)
+            if unknown:
+                raise ValueError("未知节点组配置 "+",".join(sorted(unknown)))
+            merged = merge(deepcopy(base),override)
+            for key in ("count","role","namePrefix","systemDisk","attachDataDisks"):
+                if merged.get(key)!=base.get(key):
+                    raise ValueError(f"{base['key']} 的 {key} 请求 {merged.get(key)}，默认场景要求 {base.get(key)}，请使用 custom")
+            if merged["resources"]!=base["resources"] and merged.get("flavorName")==base.get("flavorName"):
+                raise ValueError("调整 CPU 或内存时需同时指定匹配的机型")
+            base.update(merged)
     image = cloud["image"]
     if not image.get("imageID") and not image.get("imageName"):
         image["imageName"] = inputs.get("osImage") or default_os_image_for_scenario(version, DEFAULT)
@@ -54,10 +82,16 @@ def resolve(spec):
     global_spec["version"].update(acpVersion=version, platformVersion="v" + version)
     global_spec["runtimeValues"]["installerHostIpFromInstanceGroup"] = "global-registry" if registry and series != (4, 5) else "global-master"
     for role in ("controlPlanes", "workers"):
-        global_spec[role] = template["global"][role]
+        if global_spec[role] != template["global"][role]:
+            raise ValueError(f"默认场景不支持修改 {role}，请使用 custom 场景")
     result["execution"]["resourceBudget"] = QUOTA.copy()
     if version in ("4.4.1", "4.4.2", "4.5.1"):
-        result["demoModules"] = spec.get("demoModules", inputs.get("demoModules", ["container","devops"]))
+        result["demoModules"] = modules(spec.get("demoModules", inputs.get("demoModules", ["container","devops"])))
+        result["devopsAcceptance"]=spec.get("devopsAcceptance",inputs.get("devopsAcceptance","basic"))
+        if result["devopsAcceptance"]=="full" and "devops" not in result["demoModules"]:
+            raise ValueError("完整 DevOps 验收需要选择 devops 模块")
+        if result["devopsAcceptance"] not in ("basic","full"):
+            raise ValueError("devopsAcceptance 仅支持 basic 或 full")
     return result
 
 

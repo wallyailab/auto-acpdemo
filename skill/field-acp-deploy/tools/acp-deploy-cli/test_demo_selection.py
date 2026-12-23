@@ -59,7 +59,11 @@ class DemoSelectionTest(unittest.TestCase):
         self.assertEqual(plan['namespace'], 'acp-java')
         self.assertEqual(plan['containerDemoIds'], [])
         self.assertEqual(plan['selected'][0]['execution']['workflow'], 'java-board')
-        self.assertTrue({'verify-webhook','verify-schedule','verify-hub','verify-live-commit'} <= set(plan['requiredChecks']))
+        self.assertEqual(plan['scenarioOverrides']['demoModules'],['devops'])
+        self.assertEqual(self.plan('应用部署')['scenarioOverrides']['demoModules'],['container'])
+        self.assertEqual(set(plan['fullChecks']),{'verify-webhook','verify-schedule','verify-hub'})
+        self.assertNotIn('verify-hub',plan['requiredChecks'])
+        self.assertIn('verify-live-commit',plan['requiredChecks'])
 
     def test_java_and_container(self):
         plan = self.plan('服务暴露','Java 发布看板')

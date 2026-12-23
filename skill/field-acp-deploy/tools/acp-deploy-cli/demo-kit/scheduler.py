@@ -30,7 +30,7 @@ def execute(graph, actions, report, run, workers=5, extension_limit=4, capacity=
         write(report.parent/"attempts"/attempt.replace(":","-")/"module-status.json",prior)
     else:
         prior={}
-    result = dict(run=run, status="RUNNING", started=prior.get("started",attempt),attemptStarted=attempt, steps=rows)
+    result = dict(run=run, attemptId=read(report.parent/"current-attempt.json").get("id"), status="RUNNING", started=prior.get("started",attempt),attemptStarted=attempt, steps=rows)
     write(report, result)
     def invoke(name):
         try:

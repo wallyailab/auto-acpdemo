@@ -19,7 +19,7 @@ sys.path.insert(0,str(KIT))
 sys.path.insert(0,str(CLI))
 sys.path.insert(0,str(CLI/'series/4.5'))
 from batches import transport
-from run_progress import read, write
+from run_progress import read, write, begin_attempt, current, now
 from scheduler import execute
 from devops.pipeline import manifests
 from devops.workflow import graph, APPS, TOOLS
@@ -53,10 +53,18 @@ def run_container(run, managed):
         if status.get('acceptance')!='PASS':
             raise RuntimeError('已由任务管理器接管，容器验收未通过')
     else:
-        subprocess.run(cmd+['--yes'],cwd=CLI,check=True)
+        folder=CLI/'submissions'/run
+        env=dict(os.environ,ACP_DEMO_ATTEMPT=read(folder/'current-attempt.json').get('id',''))
+        subprocess.run(cmd+['--yes'],cwd=CLI,check=True,env=env)
     receipt=read(CLI/'submissions'/run/'acceptance.json')
     if receipt.get('run')!=run or receipt.get('status')!='PASS' or not receipt.get('url'):
         raise RuntimeError('容器验收记录不完整')
+    if managed:
+        folder=CLI/'submissions'/run
+        fresh=dict(receipt,attemptId=read(folder/'current-attempt.json').get('id'),reverified=now())
+        write(folder/'web-ready.json',dict(fresh,finished=now()))
+    if not managed and receipt.get("attemptId")!=read(folder/"current-attempt.json").get("id"):
+        raise RuntimeError("容器验收批次不匹配")
     print('容器 Demo 已就绪',receipt['url'],flush=True)
     return receipt['url']
 
@@ -64,6 +72,7 @@ def run_container(run, managed):
 class Cluster:
     def __init__(self,run,folder,container):
         self.run,self.folder,self.container=run,folder,container
+        self.attempt=read(folder/"current-attempt.json").get("id")
         job=CLI/'global-orchestrator/jobs'/run
         self.values=yaml.safe_load((job/f'global-values-{run}.yaml').read_text())
         self.master=self.values['installerHost']['ip']
@@ -147,13 +156,29 @@ class Cluster:
             for step in [('operators','topolvm-operator'),('storage',),('default',)]:
                 subprocess.run([sys.executable,str(KIT/'container/global-demo.py'),self.run,*step],
                                cwd=CLI,env=dict(os.environ,ACP_JAVA_STORAGE_ONLY='1'),check=True)
-        self.ssh("""set -e
-for i in $(seq 1 180); do
- if kubectl get storageclass topolvm -o jsonpath='{.provisioner}' | grep -qx topolvm.cybozu.com &&
- kubectl -n nativestor-system wait --for=condition=Ready storagecluster/topolvm --timeout=5s >/dev/null; then exit 0; fi
- sleep 10
-done
-exit 1""")
+        # Verify live state even on resume. A network-only failure must not cancel Java.
+        deadline=time.monotonic()+1800
+        probe="""kubectl get storageclass topolvm --request-timeout=5s -o jsonpath='{.provisioner}' | grep -qx topolvm.cybozu.com &&
+kubectl -n nativestor-system wait --for=condition=Ready storagecluster/topolvm --timeout=2s --request-timeout=5s"""
+        while time.monotonic()<deadline:
+            try:
+                self.ssh(probe)
+                write(self.folder/"storage-verified.json",dict(run=self.run,attemptId=self.attempt,status="PASS",finished=now()))
+                return
+            except subprocess.CalledProcessError:
+                if not self.container:
+                    raise
+            signal=current(self.folder,self.folder/"storage-state.json")
+            state=current(self.folder,self.folder/"acceptance.json")
+            module=current(self.folder,self.folder/"module-status.json")
+            failed=module.get("steps",{}).get("container.verify",{}).get("status") in ("FAILED","BLOCKED")
+            if signal.get("status")=="FAILED" or failed or state.get("status")=="BLOCKED":
+                raise RuntimeError("本轮存储未就绪且安装已终止，停止等待")
+            for _ in range(5):
+                time.sleep(1)
+                if current(self.folder,self.folder/"storage-state.json")!=signal:
+                    break
+        raise TimeoutError("等待 TopoLVM 超时")
 
     def service(self,app):
         spec=(HERE/'services'/(app+'.yaml')).read_text()
@@ -211,15 +236,12 @@ kub('wait','--for=condition=Ready','connector/'+name,'--timeout=300s')
 
     def publish(self):
         code=source('connect','gitlab')+'\nimport sys\nconnect=sys.modules[__name__]\n'
-        code+=source('publish_catalog').replace('import connect\n','')
-        self.python(code+'\npublish(*json.load(sys.stdin))',[self.git,catalog(self.pipeline,self.runobj)])
-        self.ssh("""set -e
-for i in $(seq 1 60);do
- events=$(kubectl -n artifacthub-shim-system get events --field-selector involvedObject.name=java-catalog,reason=RepositorySourceReady -o jsonpath='{.items[*].message}')
- if echo "$events"|grep -q java-tasks && echo "$events"|grep -q java-pipelines;then exit 0; fi
- sleep 5
-done
-exit 1""")
+        code+=source('catalog_sync','publish_catalog').replace('import connect\n','').replace('from catalog_sync import sync_tree','')
+        path=self.folder/'catalog-proof.json'
+        output=self.python(code+'\nprint(json.dumps(publish(*json.load(sys.stdin))))',
+                           [self.git,catalog(self.pipeline,self.runobj),read(path)])
+        proof=json.loads(output.splitlines()[-1])
+        write(path,dict(proof,attemptId=self.attempt,run=self.run))
 
     def deliver(self):
         revision=self.python(remote_source()+"""
@@ -228,44 +250,34 @@ api=gitlab(git)
 project=api('GET','/projects/root%2Fjava-board')['id']
 if not kub('get','pvc','maven-cache','--ignore-not-found','-o','name'):
     apply(resource('PersistentVolumeClaim','maven-cache',spec=dict(accessModes=['ReadWriteOnce'],storageClassName='topolvm',resources=dict(requests=dict(storage='2Gi')))))
-configure(run,project)
-hook(api,project)
-schedule(run,registry_url)
 kub('apply','-f','-',obj=pipeline)
 print(api('GET','/projects/'+str(project)+'/repository/branches/main')['commit']['id'])
 """,[self.git,self.registry,self.pipeline,self.runobj]).splitlines()[-1]
         if not re.fullmatch('[a-f0-9]{40}',revision):
             raise ValueError('Git 提交号异常')
+        from devops.verification import check, fingerprint
+        key=fingerprint([self.run,revision,self.pipeline,self.runobj])
+        labels={}
+        for mode in ('webhook','schedule'):
+            history=self.folder/'builds'/(key+'-'+mode+'.json')
+            prior=read(history)
+            if prior.get('status')=='FAILED':
+                history.rename(history.with_name(history.stem+'-'+prior['token']+'.failed.json'))
+                prior={}
+            labels[mode]={'demo.acp/build':key,'demo.acp/check':prior.get('token') or fingerprint([key,mode,self.attempt])}
+        self.python(remote_source()+"""
+git,registry_url,run,labels=json.load(sys.stdin)
+api=gitlab(git)
+project=api('GET','/projects/root%2Fjava-board')['id']
+run['metadata']['labels']=labels['webhook']
+configure(run,project)
+hook(api,project)
+run['metadata']['labels']=labels['schedule']
+schedule(run,registry_url)
+""",[self.git,self.registry,self.runobj,labels])
         if not self.ssh('kubectl -n acp-java get deploy java-board --ignore-not-found -o name'):
             self.ssh('kubectl create -f -',(HERE/'board.yaml').read_text().replace('__HARBOR__',self.harbor))
-        receipt=read(self.folder/'java-acceptance.json')
-        url='http://'+self.workers[2]+':30085/'
-        if receipt.get('run')==self.run and receipt.get('commit')==revision and receipt.get('status')=='PASS':
-            live=self.ssh('curl -fsS --max-time 8 '+url+'version || true')
-            if live and json.loads(live).get('commit')==revision:
-                print('复用已验收 Java 发布',url,flush=True)
-                return url
-        self.runobj['spec']['params'][0]['value']=revision
-        name=self.ssh('kubectl create -f - -o name',json.dumps(self.runobj))
-        print(name,flush=True)
-        self.ssh('bash -s -- '+shlex.quote(name), """set -eu
-deadline=$((SECONDS+1800))
-while (( SECONDS < deadline )); do
-    state=$(kubectl -n acp-java get "$1" --request-timeout=10s -o 'jsonpath={.status.conditions[?(@.type=="Succeeded")].status}')
-    case "$state" in
-        True) exit 0 ;;
-        False) echo "PipelineRun $1 failed" >&2; exit 1 ;;
-    esac
-    sleep 5
-done
-echo "PipelineRun $1 timed out" >&2
-exit 1
-""")
-        if json.loads(self.ssh('curl -fsS '+url+'version'))['commit']!=revision:
-            raise RuntimeError('页面版本与 GitLab 不一致')
-        write(self.folder/'java-acceptance.json',dict(run=self.run,status='PASS',finished=__import__('run_progress').now(),url=url,commit=revision,pipelineRun=name))
-        print('Java Demo 已就绪',url,flush=True)
-        return url
+        return check(self,revision,key)
 
 
 def actions(cluster, steps, managed):
@@ -289,7 +301,7 @@ def actions(cluster, steps, managed):
     return operations
 
 
-def deploy(run, container=True, status=False):
+def deploy(run, container=True, status=False, full=False):
     if not re.fullmatch('[a-z0-9-]+',run):
         raise ValueError('任务号无效')
     job=CLI/'global-orchestrator/jobs'/run
@@ -306,7 +318,7 @@ def deploy(run, container=True, status=False):
     phase=stages.get('deploy-demo',{}).get('status')
     in_job=(state['status']=='running' and phase=='running' and
             stages.get('collect-summary',{}).get('status')=='success' and
-            spec.get('demoModules')==['container','devops'] and container)
+            spec.get('demoModules')==(['container','devops'] if container else ['devops']))
     if not in_job and state['status']!='success':
         raise ValueError('平台尚未验收')
     os.umask(0o077)
@@ -315,10 +327,14 @@ def deploy(run, container=True, status=False):
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         from acp_deploy_common.series_plan import preflight
         preflight(spec["acpVersion"],delivery=True)
+        begin_attempt(folder)
         transport(folder)
         c=Cluster(run,folder,container)
+        c.full=full or spec.get("devopsAcceptance")=="full"
         c.project()
         steps=graph(container,c.version)
+        if c.full:
+            steps["devops.delivery"].append("catalog")
         ops=actions(c,steps,phase=='success')
         def reconcile(name):
             # Re-read the cluster, never repeat a push or approve a different version.
@@ -330,7 +346,7 @@ def deploy(run, container=True, status=False):
         if container and in_job:
             def resume_container():
                 receipt=read(folder/'acceptance.json')
-                if receipt.get('run')!=run or receipt.get('status')!='BLOCKED':
+                if receipt.get('attemptId')!=c.attempt or receipt.get('run')!=run or receipt.get('status')!='BLOCKED':
                     raise RuntimeError('无法确认容器任务归属或状态')
                 return run_container(run,False)
             recover['container.verify']=resume_container
@@ -338,4 +354,4 @@ def deploy(run, container=True, status=False):
 
 
 if __name__=='__main__':
-    deploy(sys.argv[2], '--devops-only' not in sys.argv, sys.argv[1]=='status')
+    deploy(sys.argv[2], '--devops-only' not in sys.argv, sys.argv[1]=='status','--full-acceptance' in sys.argv)

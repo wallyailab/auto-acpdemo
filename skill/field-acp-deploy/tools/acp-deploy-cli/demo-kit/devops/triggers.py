@@ -15,6 +15,7 @@ def configure(run,project):
         apply(resource(kind,name,'triggers.tekton.dev/v1beta1',spec=spec))
     trigger('TriggerBinding',params=[dict(name='revision',value='$(body.checkout_sha)')])
     template=copy.deepcopy(run)
+    template['metadata'].setdefault('labels',{})['demo.acp/source']='webhook'
     template['spec']['params'][0]['value']='$(tt.params.revision)'
     trigger('TriggerTemplate',params=[dict(name='revision')],resourcetemplates=[template])
     git=dict(ref=dict(name='gitlab'),params=[dict(name='secretRef',value=dict(secretName=name,secretKey='token')),dict(name='eventTypes',value=['Push Hook'])])

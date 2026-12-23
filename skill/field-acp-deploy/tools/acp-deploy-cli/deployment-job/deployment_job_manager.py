@@ -614,11 +614,13 @@ def create_scenario_job(args: argparse.Namespace) -> dict[str, Any]:
     preflight(spec.get("acpVersion") or spec["inputs"]["acpVersion"])
     demo_enabled = (spec.get("scenarioKey") == "quick-create-democluster"
                     and (ACP_DIR / "submissions" / run_id / "default-demo.enabled").is_file())
-    if demo_enabled and spec.get("demoModules") == ["container","devops"]:
-        if not demo_enabled or spec["acpVersion"] not in ("4.4.1","4.4.2","4.5.1"):
+    if demo_enabled and "devops" in spec.get("demoModules", []):
+        if spec["acpVersion"] not in ("4.4.1","4.4.2","4.5.1"):
             raise ValueError("组合部署需要 4.4.1、4.4.2 或 4.5.1 默认 Demo 标记")
         preflight(spec["acpVersion"], delivery=True)
     if demo_enabled:
+        if not spec.get("demoModules"):
+            raise ValueError("此补丁无已适配的 Demo 套件")
         for other in JOBS_DIR.glob("*/job-state.json"):
             old = load_json(other, {})
             if (old.get("scenarioKey") == spec["scenarioKey"] and
@@ -782,7 +784,12 @@ def command_status(args: argparse.Namespace) -> int:
             from run_progress import milestones
             output["milestones"]=milestones(folder)
             output["timings"] = stage_rows(folder, state, now())
-            output["acceptance"] = read(folder / "acceptance.json").get("status")
+            from run_progress import current
+            container=current(folder,folder/"acceptance.json").get("status")
+            modules=current(folder,folder/"module-status.json")
+            output["containerAcceptance"]=container
+            output["devopsChecks"]=current(folder,folder/"verification.json").get("checks",{})
+            output["acceptance"]=modules.get("status",container)
         print(json.dumps(redact_obj(output), ensure_ascii=False, indent=2), flush=True)
         return 0
     values = values_path_from_arg(state.get("jobValuesFile") or state["valuesFile"])

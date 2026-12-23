@@ -8,7 +8,7 @@ demos:
   selection: 1
   dependencies: [container-platform, storage-class, topolvm-operator]
   includes: [Java, GitLab, Nexus, Maven, SonarQube, Buildah, Harbor, Tekton, Connectors, Kubernetes, Webhook, CronJob, Artifact Hub Shim, PVC]
-  acceptance: 手动、GitLab 推送、定时和 Hub 四种运行成功，质量门禁通过，Harbor 摘要与部署一致，页面提交号与 GitLab 一致
+  acceptance: 基础验收核对流水线、质量门禁、Harbor 镜像摘要和页面提交号。完整验收追加推送事件、定时任务模板和 Hub 运行。
   execution:
     workflow: java-board
     status: implemented
@@ -16,4 +16,5 @@ demos:
     acpVersions: [4.4.1, 4.4.2, 4.5.1]
     namespace: acp-java
     prerequisites: [PostgreSQL, Redis, GitLab, Nexus, SonarQube, Harbor, Tekton, Connectors, Artifact Hub Shim]
-    checks: [verify-connectors, verify-maven-cache, verify-quality-gate, verify-harbor-digest, verify-live-commit, verify-webhook, verify-schedule, verify-hub]
+    checks: [verify-connectors, verify-maven-cache, verify-quality-gate, verify-harbor-digest, verify-live-commit]
+    fullChecks: [verify-webhook, verify-schedule, verify-hub]

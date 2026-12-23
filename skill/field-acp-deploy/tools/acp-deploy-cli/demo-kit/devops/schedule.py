@@ -2,6 +2,9 @@ import json
 from connect import NS,resource,apply
 
 def schedule(run,registry):
+    import copy
+    run=copy.deepcopy(run)
+    run['metadata'].setdefault('labels',{})['demo.acp/source']='schedule'
     name='java-schedule'
     api='rbac.authorization.k8s.io/v1'
     apply(resource('ServiceAccount',name))

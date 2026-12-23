@@ -40,6 +40,14 @@ python3 publish_catalog.py "$registry" "$gitlab" "$harbor" "$worker"
 kubectl -n artifacthub-shim-system describe configmap java-catalog
 ```
 
-首次创建私有 root/java-catalog 和只读令牌。重复执行保留仓库内容，版本升级通过 GitLab 提交。两个 RepositorySourceReady 事件分别对应 java-tasks 和 java-pipelines。将脚本输出的最后一行 JSON 保存为 hubrun.json，在两个来源就绪后用 kubectl create -f hubrun.json 验证。PipelineRun 从 java-pipelines 获取 java-board，后者从 java-tasks 获取 java-delivery，版本均为 1.0。目录仅向 acp-java 开放。30 天内轮换目录只读凭据。
+首次创建私有 root/java-catalog 和只读令牌。重新部署时比对 Git 提交和每个文件的 SHA256。只更新有本任务托管记录且未发生外部变更的文件。无托管证据的旧目录或用户修改过的文件保留并报告冲突。两个 RepositorySourceReady 事件分别对应 java-tasks 和 java-pipelines。将脚本输出的最后一行 JSON 保存为 hubrun.json，在两个来源就绪后用 kubectl create -f hubrun.json 验证。PipelineRun 从 java-pipelines 获取 java-board，后者从 java-tasks 获取 java-delivery，版本均为 1.0。目录仅向 acp-java 开放。30 天内轮换目录只读凭据。
 
 [Artifact Hub Shim 私有 Git 目录配置](https://docs.alauda.io/alauda-devops-artifacthub-shim/1.0/how_to/configure_custom_git_repositories.html)
+
+## 验收与恢复
+
+默认 basic 验收核对实际提交号、镜像摘要及页面版本。新场景选择 devopsAcceptance: full 或在已有任务的模块命令添加 --full-acceptance，可增加 GitLab 测试推送、从暂停的 CronJob 模板启动单次作业、Hub 解析运行三项。额外验收串行，避免同时写同一个应用。测试事件不修改源码，单次作业不验证定时器到点调度。
+
+在任务目录查看 verification.json。NOT_RUN 表示没有执行，只有 PASS 代表验收通过。builds 保存创建意图及 PipelineRun 名称、UID。恢复时先核对原构建。明确失败且重试时才使用新实例，触发结果不明时请核对事件和任务，禁止盲目重复发送。catalog-proof.json 保存核对过的 Git 提交、文件摘要及目录配置版本。已有目录与模板冲突时先核对 Git 差异，勿强制覆盖。
+
+两系列共用批次标识。进度只采用本批次的回执，旧构建须重新核对。网络失败时若存储仍可用，Java 可以继续；存储安装终止且现场未就绪时，数据库分支停止等待。

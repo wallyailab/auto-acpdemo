@@ -258,16 +258,33 @@ def group_keys(spec: dict[str, Any], role_prefix: str) -> list[str]:
     return [key for key, item in group_map(spec).items() if str(item.get("role") or "").startswith(role_prefix)]
 
 
-def run_command(command: list[str], *, cwd: Path, log_path: Path, timeout: int | None = None) -> int:
+def run_command(command: list[str], *, cwd: Path, log_path: Path, timeout: int | None = None, cancel=None) -> int:
     log_path.parent.mkdir(parents=True, exist_ok=True)
     with log_path.open("a", encoding="utf-8") as log:
         log.write(f"[{now_iso()}] RUN {command_text(command)}\n")
-        process = subprocess.Popen(command, cwd=str(cwd), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+        process = subprocess.Popen(command, start_new_session=cancel is not None, cwd=str(cwd), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
         assert process.stdout is not None
-        for line in process.stdout:
-            log.write(redact_text(line))
-            log.flush()
-        return_code = process.wait(timeout=timeout)
+        import threading, signal
+        finished=threading.Event()
+        def guard_prefetch():
+            while not finished.wait(0.25):
+                if cancel.is_set():
+                    try:
+                        os.killpg(process.pid,signal.SIGTERM)
+                        if not finished.wait(3):
+                            os.killpg(process.pid,signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    return
+        if cancel is not None:
+            threading.Thread(target=guard_prefetch,daemon=True).start()
+        try:
+            for line in process.stdout:
+                log.write(redact_text(line))
+                log.flush()
+            return_code = process.wait(timeout=timeout)
+        finally:
+            finished.set()
         log.write(f"[{now_iso()}] EXIT {return_code}\n")
         return return_code
 
@@ -813,10 +830,14 @@ def execute(
     def deploy_demo():
         command = [sys.executable, "-u", str(ACP_DIR / "demo-kit/quick_demo.py"),
                    "deploy", "--run-id", spec["runId"], "--yes"]
-        combined = spec.get("demoModules") == ["container","devops"]
+        selected = spec.get("demoModules", ["container"])
+        combined = "devops" in selected
+        java_only = selected == ["devops"]
         if combined:
             command = [sys.executable, "-u", str(ACP_DIR / "demo-kit/devops/demo.py"), "deploy", spec["runId"]]
-        acceptance = folder / "acceptance.json"
+        if java_only:
+            command.append("--devops-only")
+        acceptance = folder / ("java-acceptance.json" if java_only else "acceptance.json")
         previous = acceptance.stat().st_mtime_ns if acceptance.exists() else None
         if run_command(command, cwd=ACP_DIR, log_path=folder / "demo-worker.log"):
             raise RuntimeError("Demo 部署或验收失败，查看 demo-worker.log")
@@ -829,7 +850,10 @@ def execute(
             report = load_json(folder / "module-status.json", {})
             if report.get("run") != spec["runId"] or report.get("status") != "PASS":
                 raise RuntimeError("组合部署未通过")
-            return {"acceptance":"PASS","url":result["url"],"javaURL":report["steps"]["devops.delivery"]["url"]}
+            output = {"acceptance":"PASS","javaURL":report["steps"]["devops.delivery"]["url"]}
+            if not java_only:
+                output["url"]=result["url"]
+            return output
         return {"acceptance": "PASS", "url": result["url"]}
     try:
         execute_phase(spec, state, job_dir, "deploy-demo", deploy_demo,
@@ -887,9 +911,12 @@ def execute_platform(spec, job_dir, *, start_stage, resume, retry_metadata, demo
         from batches import transport
         transport(demo_dir)
 
+    container_demo = demo and "container" in spec.get("demoModules",["container"])
+    import threading
+    stop_prefetch=threading.Event()
     def demo_step(step):
         command = [sys.executable, "-u", str(ACP_DIR / "demo-kit/global-demo.py"), run_id, step]
-        return run_command(command, cwd=ACP_DIR, log_path=log_path)
+        return run_command(command, cwd=ACP_DIR, log_path=log_path, cancel=stop_prefetch if step=="prefetch" else None)
 
     def credential() -> dict[str, Any]:
         if not (ACP_DIR / ".configured").is_file():
@@ -934,7 +961,7 @@ def execute_platform(spec, job_dir, *, start_stage, resume, retry_metadata, demo
             results.append({"groupKey": group["key"], "resultFile": str(output)})
         if not results:
             raise RuntimeError(f"没有匹配 {prefix} 的实例组")
-        if demo and prefix == "global-":
+        if container_demo and prefix == "global-":
             for step in ("reserve", "allocate", "reserve"):
                 if demo_step(step):
                     raise RuntimeError("MetalLB HAVIP " + step + " 失败，保留本次实例台账")
@@ -1036,10 +1063,16 @@ def execute_platform(spec, job_dir, *, start_stage, resume, retry_metadata, demo
                     deploy.append("--resume")
         from concurrent.futures import ThreadPoolExecutor
         with ThreadPoolExecutor(max_workers=1) as pool:
-            warm = pool.submit(demo_step, "prefetch") if demo else None
-            if run_command(deploy, cwd=ACP_DIR, log_path=log_path) != 0:
-                raise RuntimeError("Global 部署失败")
-            if warm and warm.result():
+            warm = pool.submit(demo_step, "prefetch") if container_demo else None
+            try:
+                if run_command(deploy, cwd=ACP_DIR, log_path=log_path) != 0:
+                    raise RuntimeError("Global 部署失败")
+                if warm:
+                    from concurrent.futures import wait
+                    wait([warm],timeout=10)
+            finally:
+                stop_prefetch.set()
+            if warm and (warm.exception() or warm.result()):
                 append_event(job_dir, {"type": "demo_prefetch_failed", "retry": "quick_demo deploy"})
         return {"valuesFile": str(global_values)}
 

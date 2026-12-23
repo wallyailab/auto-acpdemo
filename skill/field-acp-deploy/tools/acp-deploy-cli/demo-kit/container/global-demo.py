@@ -87,16 +87,16 @@ from threading import Lock
 
 def download(archive, url):
     ssh(
-        f"""set -eu; mkdir -p /root/acp-extensions; cd /root/acp-extensions
+        f"""set -eu; mkdir -p /root/acp-extensions; cd /root/acp-extensions; exec 9>{archive}.lock; flock -w 60 9
   if ! test -s {archive} || ! tar tzf {archive} >/dev/null 2>&1; then curl -fsSL --retry 2 --max-time 850 {shlex.quote(url)} -o {archive}.part; tar tzf {archive}.part >/dev/null; mv {archive}.part {archive}; fi"""
     )
 
 
 if step == "prefetch":
     def images():
-        from demo_resources import ensure
+        from batches import web_inputs
         from image_prep import preflight
-        ensure(profile="web")
+        web_inputs(out.parent)
         preflight()
 
     def packages():
@@ -295,56 +295,49 @@ if step == "operators":
         call("cluster-extensions/cluster_extensions.py", "--values", path,
              "--step", "push", "--yes", env=env)
         return name, plugin, path, env, op
-    from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=4) as workers:
-        futures={name:workers.submit(prepare_extension,name) for name in requested}
-        def ready_entries():
-            for name in requested:
-                if name=="acp-storage-operator":
-                    for dep in guard.FOUNDATION_PACKAGES:
-                        if dep in futures:
-                            futures[dep].result()
-                yield futures[name].result()
-        for entry in ready_entries():
-            if not entry:
-                continue
-            name, plugin, path, env, op=entry
-            if name in guard.FOUNDATION_PACKAGES + ["topolvm-operator"]:
-                continue  # StorageFoundation owns these subscriptions.
-            if not plugin:
-                ssh(f"for i in {{1..60}}; do kubectl get packagemanifest {name} >/dev/null 2>&1 && exit 0; sleep 5; done; exit 1")
-                expected = expected_version(name)
-                channel = op["channel"]
-                manifest = json.loads(ssh(f"kubectl get packagemanifest {name} -o json"))
-                selected, = [row for row in manifest["status"]["channels"] if row["name"] == channel]
-                csv_name = name + "." + expected
-                known = {selected["currentCSV"]} | {e["name"] for e in selected.get("entries", [])}
-                require(csv_name in known, f"目录未提供本次上传版本 {csv_name}")
-                current = ssh("kubectl -n " + op["namespace"] + " get subscription.operators.coreos.com " +
-                              op["subscriptionName"] + " --ignore-not-found -o jsonpath='{.status.installedCSV}'")
-                require(not current or current == csv_name, f"现有订阅版本不一致 {current}")
-                values = read(path)
-                values["extensions"]["operators"][0]["startingCSV"] = csv_name
-                path.write_text(yaml.safe_dump(values))
-            if name in STORAGE:
-                ssh("kubectl get ns " + op["namespace"] + " || kubectl create ns " + op["namespace"])
-            for phase in ("apply", "wait", "verify"):
-                try:
+    def install(entry):
+        if not entry:
+            return
+        name, plugin, path, env, op=entry
+        if name in guard.FOUNDATION_PACKAGES + ["topolvm-operator"]:
+            return  # StorageFoundation owns these subscriptions.
+        if not plugin:
+            ssh(f"for i in {{1..60}}; do kubectl get packagemanifest {name} >/dev/null 2>&1 && exit 0; sleep 5; done; exit 1")
+            expected = expected_version(name)
+            channel = op["channel"]
+            manifest = json.loads(ssh(f"kubectl get packagemanifest {name} -o json"))
+            selected, = [row for row in manifest["status"]["channels"] if row["name"] == channel]
+            csv_name = name + "." + expected
+            known = {selected["currentCSV"]} | {e["name"] for e in selected.get("entries", [])}
+            require(csv_name in known, f"目录未提供本次上传版本 {csv_name}")
+            current = ssh("kubectl -n " + op["namespace"] + " get subscription.operators.coreos.com " +
+                          op["subscriptionName"] + " --ignore-not-found -o jsonpath='{.status.installedCSV}'")
+            require(not current or current == csv_name, f"现有订阅版本不一致 {current}")
+            values = read(path)
+            values["extensions"]["operators"][0]["startingCSV"] = csv_name
+            path.write_text(yaml.safe_dump(values))
+        if name in STORAGE:
+            ssh("kubectl get ns " + op["namespace"] + " || kubectl create ns " + op["namespace"])
+        for phase in ("apply", "wait", "verify"):
+            try:
+                call("cluster-extensions/cluster_extensions.py", "--values", path,
+                     "--step", phase, "--yes", env=env)
+            except sp.CalledProcessError:
+                if phase != "verify":
+                    raise
+                # Managed Operators can create child Pods after the first Ready snapshot.
+                # Wait again, then require the same full verification to pass.
+                for retry_phase in ("wait", "verify"):
                     call("cluster-extensions/cluster_extensions.py", "--values", path,
-                         "--step", phase, "--yes", env=env)
-                except sp.CalledProcessError:
-                    if phase != "verify":
-                        raise
-                    # Managed Operators can create child Pods after the first Ready snapshot.
-                    # Wait again, then require the same full verification to pass.
-                    for retry_phase in ("wait", "verify"):
-                        call("cluster-extensions/cluster_extensions.py", "--values", path,
-                             "--step", retry_phase, "--yes", env=env)
-            if not plugin:
-                ssh("kubectl -n " + op["namespace"] + " get csv " + shlex.quote(csv_name) + " --no-headers | grep Succeeded")
-                installed = ssh("kubectl -n " + op["namespace"] + " get subscription.operators.coreos.com " +
-                                op["subscriptionName"] + " -o jsonpath='{.status.installedCSV}'")
-                require(installed == csv_name, "安装版本与上传包不一致")
+                         "--step", retry_phase, "--yes", env=env)
+        if not plugin:
+            ssh("kubectl -n " + op["namespace"] + " get csv " + shlex.quote(csv_name) + " --no-headers | grep Succeeded")
+            installed = ssh("kubectl -n " + op["namespace"] + " get subscription.operators.coreos.com " +
+                            op["subscriptionName"] + " -o jsonpath='{.status.installedCSV}'")
+            require(installed == csv_name, "安装版本与上传包不一致")
+
+    from batches import ready_extensions
+    ready_extensions(requested,prepare_extension,install,guard.FOUNDATION_PACKAGES)
 if step == "disks":
     from concurrent.futures import ThreadPoolExecutor
 
@@ -828,7 +821,8 @@ if step == "deploy":
     from demo_checks import completed_prefix
     identity = os.getenv("ACP_DEMO_IDENTITY", "")
     previous = read(out / "result.json") if (out / "result.json").exists() else {}
-    report = {"run": run, "identity": identity, "status": "RUNNING", "checks": {}}
+    attempt_id = os.getenv("ACP_DEMO_ATTEMPT")
+    report = {"run": run, "attemptId":attempt_id, "identity": identity, "status": "RUNNING", "checks": {}}
 
     lock = Lock()
 
@@ -849,6 +843,10 @@ if step == "deploy":
         report["checks"][key] = {"status": "PASS" if len(passed) == len(commands) else "RUNNING",
                                  "stages": passed}
     save()
+
+    def signal_storage(status):
+        write(out.parent/"storage-state.json",dict(run=run,attemptId=attempt_id,status=status,
+              finished=datetime.now(timezone.utc).isoformat()))
 
     def branch(check):
         record = report["checks"][check]
@@ -889,9 +887,11 @@ if step == "deploy":
                     item["diagnostics"] = "无法读取 Pod 状态"
                 save()
                 break
+            if command=="default":
+                signal_storage("READY")
             if command=="verify-network":
                 url="http://"+str(ipaddress.IPv4Address(read(out/"reservation.json")["ip"]))+"/"
-                write(out.parent/"web-ready.json",dict(run=run,url=url,status="PASS",finished=datetime.now(timezone.utc).isoformat()))
+                write(out.parent/"web-ready.json",dict(run=run,attemptId=attempt_id,url=url,status="PASS",finished=datetime.now(timezone.utc).isoformat()))
                 print("Web Demo 已通过外部验收",url,flush=True)
             item["status"] = "PASS"
             item["finished"] = datetime.now(timezone.utc).isoformat()
@@ -899,7 +899,15 @@ if step == "deploy":
         else:
             record["status"] = "PASS"
         save()
-    parallel([lambda key=key: branch(key) for key in groups])
+    def guarded_branch(key):
+        if key != "verify-storage":
+            return branch(key)
+        try:
+            branch(key)
+        finally:
+            if report["checks"][key]["status"] != "PASS":
+                signal_storage("FAILED")
+    parallel([lambda key=key: guarded_branch(key) for key in groups])
     if any(v["status"] != "PASS" for v in report["checks"].values()):
         report["status"] = "BLOCKED"
         save()

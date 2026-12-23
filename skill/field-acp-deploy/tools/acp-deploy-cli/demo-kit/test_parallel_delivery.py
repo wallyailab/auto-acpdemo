@@ -107,6 +107,10 @@ class ParallelDelivery(unittest.TestCase):
         cluster.pipeline,cluster.runobj=demo.manifests('registry',cluster.git,cluster.harbor,'node','main')
         cluster.ssh=Mock()
         cluster.python=lambda code,data:compile(code,'remote','exec')
+        cluster.folder=self.path.parent
+        cluster.attempt="test"
+        cluster.run="test"
+        cluster.python=lambda code,data:compile(code,'remote','exec') and '{"commit":"test"}'
         cluster.publish()
         for tool in TOOLS:
             cluster.connector(tool)

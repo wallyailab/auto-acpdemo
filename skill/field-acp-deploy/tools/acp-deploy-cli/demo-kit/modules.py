@@ -68,6 +68,8 @@ def dispatch(action, spec, run):
         if state["status"] != "success":
             raise ValueError("请先完成目标平台验收")
         command = [KIT/"devops/demo.py", "deploy", run]
+        if spec.get("fullAcceptance"):
+            command.append("--full-acceptance")
         if "container" not in spec["modules"]:
             command.append("--devops-only")
     else:
@@ -85,6 +87,7 @@ def main():
     parser.add_argument("--modules", default="container,devops")
     parser.add_argument("--version", default="4.4.2")
     parser.add_argument("--run-id")
+    parser.add_argument("--full-acceptance",action="store_true",help="额外触发 Webhook、CronJob 模板和 Hub 流水线")
     parser.add_argument("--yes", action="store_true")
     args = parser.parse_args()
     if args.action == "list":
@@ -92,6 +95,12 @@ def main():
         return 0
     try:
         spec = plan(args.modules, args.version)
+        if args.full_acceptance:
+            if "devops" not in spec["modules"]:
+                raise ValueError("完整验收需要 DevOps")
+            spec["fullAcceptance"]=True
+            if "steps" in spec:
+                spec["steps"]["devops.delivery"].append("catalog")
         if args.action == "plan" or spec["blockers"]:
             print(json.dumps(spec,ensure_ascii=False,indent=2))
             return 2 if spec["blockers"] else 0

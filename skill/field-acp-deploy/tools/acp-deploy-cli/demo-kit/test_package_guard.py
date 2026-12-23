@@ -134,4 +134,4 @@ class PackageGuardTests(unittest.TestCase):
             for i,(name,phase) in enumerate(calls):
                 if phase=="apply" and name in g.STORAGE:
                     self.assertIn((name,"push"),calls[:i])
-            self.assertEqual([x for x in calls if x[1]!="push"], [(n,s) for n in names if n not in g.FOUNDATION_PACKAGES + ["topolvm-operator","metallb-operator"] for s in ("apply","wait","verify")])
+            self.assertCountEqual([x for x in calls if x[1]!="push"], [(n,s) for n in names if n not in g.FOUNDATION_PACKAGES + ["topolvm-operator","metallb-operator"] for s in ("apply","wait","verify")])

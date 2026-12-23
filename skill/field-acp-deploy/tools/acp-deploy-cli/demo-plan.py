@@ -53,7 +53,10 @@ def main():
         plan['modules'] = list(dict.fromkeys(module_keys.get(item['key']) for item in chosen))
         plan['moduleEntry'] = 'demo-kit/modules.py'
     plan['requiredChecks'] = [check for row in chosen for check in row['execution'].get('checks', [])]
+    if chosen and not a.container_only:
+        plan['scenarioOverrides']={'demoModules':[k for k in ('container','devops') if any(module_keys.get(item['key'])==k for item in chosen)]}
     if 'java-board' in selected_keys:
+        plan['fullChecks']=[check for row in chosen for check in row['execution'].get('fullChecks',[])]
         plan['moduleNamespaces'] = {'devops': 'acp-java'}
         if 'container' in plan['modules']:
             plan['moduleNamespaces']['container'] = a.namespace
