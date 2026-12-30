@@ -73,3 +73,13 @@ kubectl -n artifacthub-shim-system describe configmap java-catalog
 打开 acp-java → Pipelines → java-board → Run，在 Run Templates 下点击 java-board-main，确认提示应用成功后点击 Run。也可以在 Run Template 列表中打开模板再点 Run。默认构建 main 当前提交。如需复现旧版本，把 git-revision 改为原执行的完整提交号。
 
 模板带入七个参数和七个工作区。五个任务分别通过 taskRunSpecs 绑定 java-ci 和 Maven 缓存所在节点，避免从 Run 弹窗选模板时丢失全局配置。已有同名模板会保留，部署不会自动触发模板。
+
+### Task 详情页兼容处理
+
+4.4 和 4.5 的 DevOps 部署完成后，脚本逐个检查本次集群的 frontend 副本。仅对已验证的流水线前端文件补充详情页缺失的 Angular 服务，写入前后均校验 SHA256。当前实测版本为 ACP 4.5.2 的 pipeline-v2-frontend v4.15.0-g9437503。同一控制台的所有用户都会看到变更。未匹配版本跳过，不改镜像或工作负载定义。
+
+在 submissions 下的任务目录查看 task-preview.json。patched 表示已应用，no-match 或 unsupported 表示未修改。控制台 Pod 重建会重置临时缓存。在原任务的 SSH 环境下，从 acp-deploy-cli 目录执行以下命令，按需将 check 换成 apply 或 rollback。
+
+```sh
+python3 demo-kit/devops/preview.py "$RUN_ID" check
+```

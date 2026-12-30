@@ -9,7 +9,7 @@
 | Demo | 可以演示什么 | 怎么验证 |
 | --- | --- | --- |
 | [容器](skill/field-acp-deploy/tools/acp-deploy-cli/demo-kit/container/README.md) | 五个应用覆盖 Web 访问、ConfigMap 与 Secret、Job 与 CronJob、HPA、TopoLVM 持久化 | 通过 Gateway 打开网页并发起请求，查看定时任务和 HPA 指标，确认 Pod 重建后仍能读到原数据。 |
-| [DevOps](skill/field-acp-deploy/tools/acp-deploy-cli/demo-kit/devops/README.md) | Tekton 从 GitLab 拉取 Java 示例，使用 Maven、Nexus、SonarQube 和 Harbor 完成测试、质量检查、镜像推送和发布 | 在 Java 发布看板对照 Git 提交号，核对部署镜像和 Harbor 摘要。默认验收直接触发的流水线，Webhook、定时和 Hub 触发可单独验收。 |
+| [DevOps](skill/field-acp-deploy/tools/acp-deploy-cli/demo-kit/devops/README.md) | Tekton 从 GitLab 拉取 Java 示例，使用 Maven、Nexus、SonarQube 和 Harbor 完成测试、质量检查、镜像推送和发布 | 点击五个 Task 查看参数，运行时选择 `java-board-main` 模板。可在 Java 发布看板对照 Git 提交号，核对部署镜像和 Harbor 摘要。默认验收直接触发的流水线，Webhook、定时和 Hub 触发可单独验收。 |
 | [ServiceMesh](skill/field-acp-deploy/tools/acp-deploy-cli/demo-kit/servicemesh/README.md) | 在 Istio 中演示 Sidecar 注入、按请求头灰度路由和 Kiali 流量拓扑 | 打开 Kiali，选择 `acp-mesh` 命名空间和最近 5 分钟，检查 `client` 到 `echo` 两个版本的流量及 HTTP 200 指标。 |
 
 ### 在 Kiali 看灰度流量

@@ -285,7 +285,18 @@ schedule(run,registry_url)
 """,[self.git,self.registry,self.runobj,labels])
         if not self.ssh('kubectl -n acp-java get deploy java-board --ignore-not-found -o name'):
             self.ssh('kubectl create -f -',(HERE/'board.yaml').read_text().replace('__HARBOR__',self.harbor))
-        return check(self,revision,key)
+        url=check(self,revision,key)
+        self.repair_preview()
+        return url
+
+    def repair_preview(self):
+        from devops.preview import reconcile
+        try:
+            result=reconcile(self)
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
+            result={'error':type(exc).__name__}
+        write(self.folder/'task-preview.json',result)
+        print('Task preview:',result,flush=True)
 
 
 def actions(cluster, steps, managed):

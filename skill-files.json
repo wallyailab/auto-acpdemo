@@ -164,6 +164,7 @@
   "skill/field-acp-deploy/tools/acp-deploy-cli/demo-kit/devops/packages-4.4.1.yaml",
   "skill/field-acp-deploy/tools/acp-deploy-cli/demo-kit/devops/packages-4.4.2.yaml",
   "skill/field-acp-deploy/tools/acp-deploy-cli/demo-kit/devops/pipeline.py",
+  "skill/field-acp-deploy/tools/acp-deploy-cli/demo-kit/devops/preview.py",
   "skill/field-acp-deploy/tools/acp-deploy-cli/demo-kit/devops/provision.py",
   "skill/field-acp-deploy/tools/acp-deploy-cli/demo-kit/devops/publish_catalog.py",
   "skill/field-acp-deploy/tools/acp-deploy-cli/demo-kit/devops/registry.sh",

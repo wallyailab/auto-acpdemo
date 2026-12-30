@@ -63,7 +63,8 @@ class Inputs(unittest.TestCase):
 
     def test_ready_ci(self):
         pipeline=(KIT/"devops/pipeline.py").read_text()
-        self.assertIn("sonar.qualitygate.wait=true",pipeline)
+        self.assertIn('sonar.qualitygate.wait="$QUALITY_GATE_WAIT"',pipeline)
+        self.assertIn("'quality-gate-wait': ('true',",pipeline)
         self.assertIn("mvn -B",pipeline)
         self.assertNotIn("python-ci",pipeline)
 
