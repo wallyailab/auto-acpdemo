@@ -36,6 +36,10 @@ def sync_tree(api, path, files, empty, previous):
 
     old = None if empty else head()
     actual = {} if empty else snapshot(api, path, old)
+    # Keep the previous managed Task for existing consumers during upgrades.
+    for name,digest in actual.items():
+        if name.startswith("task/java-delivery/1.0/") and previous.get("files",{}).get(name)==digest:
+            desired.setdefault(name,digest)
     if actual != desired:
         if not empty and (
             previous.get("commit") != old or previous.get("files") != actual

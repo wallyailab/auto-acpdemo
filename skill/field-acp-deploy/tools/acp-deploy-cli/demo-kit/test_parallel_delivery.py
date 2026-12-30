@@ -104,7 +104,7 @@ class ParallelDelivery(unittest.TestCase):
         cluster.harbor='registry.invalid'
         cluster.nexus='http://maven.invalid'
         cluster.sonar='http://sonar.invalid'
-        cluster.pipeline,cluster.runobj=demo.manifests('registry',cluster.git,cluster.harbor,'node','main')
+        cluster.tasks,cluster.pipeline,cluster.runobj=demo.resources('registry',cluster.git,cluster.harbor,'node','main')
         cluster.ssh=Mock()
         cluster.python=lambda code,data:compile(code,'remote','exec')
         cluster.folder=self.path.parent

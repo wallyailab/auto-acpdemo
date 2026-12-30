@@ -79,7 +79,7 @@ def validate(obj, key, mode, revision):
     ):
         raise ValueError("流水线归属或来源冲突")
     params = {p["name"]: p["value"] for p in obj["spec"]["params"]}
-    if params["revision"] != revision:
+    if params.get("git-revision",params.get("revision")) != revision:
         raise ValueError("流水线提交冲突")
 
 

@@ -41,9 +41,9 @@ class ModuleTests(unittest.TestCase):
                 validate(steps)
 
     def test_catalog(self):
-        from devops.pipeline import manifests
-        pipeline, run = manifests("reg","git","hub","worker","main")
-        steps = pipeline["spec"]["tasks"][0]["taskSpec"]["steps"]
+        from devops.pipeline import resources
+        tasks, pipeline, run = resources("reg","git","hub","worker","main")
+        steps = [task["spec"]["steps"][0] for task in tasks]
         self.assertEqual([s["name"] for s in steps], ["checkout","test-package","quality-gate","build-publish","rollout"])
         self.assertEqual(len(run["spec"]["workspaces"]),7)
         for key in ('ai','container,ai'):

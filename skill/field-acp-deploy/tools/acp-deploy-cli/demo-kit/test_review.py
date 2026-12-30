@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 from devops.demo import Cluster
 from devops import verification as verify
 from devops.catalog_sync import hashes, sync_tree
-from devops.pipeline import manifests
+from devops.pipeline import resources
 from devops.workflow import graph
 from batches import ready_extensions, web_inputs
 from run_progress import begin_attempt, read, write, milestones, current
@@ -34,7 +34,7 @@ class Review(unittest.TestCase):
             workers=["a", "b", "c", "d"],
             full=False,
         )
-        self.c.pipeline, self.c.runobj = manifests(
+        self.c.tasks, self.c.pipeline, self.c.runobj = resources(
             "registry", "git", "harbor", "node", "main"
         )
 

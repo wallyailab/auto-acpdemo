@@ -74,10 +74,10 @@ def install_source(api,path,url,proof):
 if __name__=='__main__':
     import sys
     from catalog import catalog,hub_ref
-    from pipeline import manifests
+    from pipeline import resources
     registry,git,harbor,node=sys.argv[1:]
-    pipeline,run=manifests(registry,git,harbor,node,'main')
-    publish(git,catalog(pipeline,run))
+    tasks,pipeline,run=resources(registry,git,harbor,node,'main',external=not registry.endswith(':11443'))
+    publish(git,catalog(pipeline,run,tasks))
     run['metadata']['generateName']='java-hub-'
     run['spec']['pipelineRef']=hub_ref('pipeline','java-board','1.0')
     print(json.dumps(run,ensure_ascii=False))

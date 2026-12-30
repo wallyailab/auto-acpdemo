@@ -21,7 +21,7 @@ sys.path.insert(0,str(CLI/'series/4.5'))
 from batches import transport
 from run_progress import read, write, begin_attempt, current, now
 from scheduler import execute
-from devops.pipeline import manifests
+from devops.pipeline import resources
 from devops.workflow import graph, APPS, TOOLS
 from devops.extensions import Extensions
 from devops.catalog import catalog
@@ -94,13 +94,8 @@ class Cluster:
         self.harbor=b+':30082'
         self.nexus='http://'+a+':30081'
         self.sonar='http://'+a+':30090'
-        self.pipeline,self.runobj=manifests(self.registry,self.git,self.harbor,d,'main')
-        if self.version.startswith('4.5.'):
-            task=self.pipeline['spec']['tasks'][0]['taskSpec']
-            build,=[s for s in task['steps'] if s['name']=='build-publish']
-            task.setdefault('volumes',[]).append(dict(name='base-auth',secret=dict(secretName='global-registry-auth')))
-            build.setdefault('volumeMounts',[]).append(dict(name='base-auth',mountPath='/var/run/base-auth',readOnly=True))
-            build['script']=build['script'].replace('pull --tls-verify=false','pull --authfile /var/run/base-auth/.dockerconfigjson --tls-verify=false')
+        self.tasks,self.pipeline,self.runobj=resources(self.registry,self.git,self.harbor,d,'main',
+                                                      external=self.version.startswith('4.5.'))
         self.ext=Extensions(self)
         self.next_probe=0
 
@@ -242,24 +237,31 @@ kub('wait','--for=condition=Ready','connector/'+name,'--timeout=300s')
         code+=source('catalog_sync','publish_catalog').replace('import connect\n','').replace('from catalog_sync import sync_tree','')
         path=self.folder/'catalog-proof.json'
         output=self.python(code+'\nprint(json.dumps(publish(*json.load(sys.stdin))))',
-                           [self.git,catalog(self.pipeline,self.runobj),read(path)])
+                           [self.git,catalog(self.pipeline,self.runobj,self.tasks),read(path)])
         proof=json.loads(output.splitlines()[-1])
         write(path,dict(proof,attemptId=self.attempt,run=self.run))
 
     def deliver(self):
         revision=self.python(remote_source()+"""
-git,registry_url,pipeline,run=json.load(sys.stdin)
+git,registry_url,tasks,pipeline,run=json.load(sys.stdin)
 api=gitlab(git)
 project=api('GET','/projects/root%2Fjava-board')['id']
 if not kub('get','pvc','maven-cache','--ignore-not-found','-o','name'):
     apply(resource('PersistentVolumeClaim','maven-cache',spec=dict(accessModes=['ReadWriteOnce'],storageClassName='topolvm',resources=dict(requests=dict(storage='2Gi')))))
+for task in tasks:
+    name=task['metadata']['name']
+    raw=kub('get','tasks.tekton.dev',name,'--ignore-not-found','-o','json')
+    if raw and json.loads(raw)['metadata'].get('labels',{}).get('demo.acp/pipeline')!='java-board':
+        raise RuntimeError('保留已有非 Demo Task '+name)
+for task in tasks:
+    kub('apply','-f','-',obj=task)
 kub('apply','-f','-',obj=pipeline)
 print(api('GET','/projects/'+str(project)+'/repository/branches/main')['commit']['id'])
-""",[self.git,self.registry,self.pipeline,self.runobj]).splitlines()[-1]
+""",[self.git,self.registry,self.tasks,self.pipeline,self.runobj]).splitlines()[-1]
         if not re.fullmatch('[a-f0-9]{40}',revision):
             raise ValueError('Git 提交号异常')
         from devops.verification import check, fingerprint
-        key=fingerprint([self.run,revision,self.pipeline,self.runobj])
+        key=fingerprint([self.run,revision,self.tasks,self.pipeline,self.runobj])
         labels={}
         for mode in ('webhook','schedule'):
             history=self.folder/'builds'/(key+'-'+mode+'.json')

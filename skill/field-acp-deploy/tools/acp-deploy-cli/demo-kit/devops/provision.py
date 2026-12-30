@@ -112,10 +112,23 @@ def configure_operator(name):
                    'ConnectorsConfig')
         wait_until(lambda: all(get('connectorclass',k) for k in ['maven','k8s','sonarqube','git','harbor']),name)
     if name=='tektoncd-operator':
-        if not get('tektonconfig','config'):
+        config=get('tektonconfig','config')
+        if not config:
             doc=dict(apiVersion='operator.tekton.dev/v1alpha1',kind='TektonConfig',metadata=dict(name='config'),
                      spec=dict(profile='all',targetNamespace='tekton-pipelines',pipeline=dict(coschedule='disabled')))
             kubectl('create','-f','-','-o','json',body=doc)
+        elif config['spec'].get('pipeline',{}).get('coschedule')!='disabled':
+            # The source claim and Maven cache are separate RWO volumes.
+            for kind in ('pipelines','pipelineruns','taskruns'):
+                for obj in kubectl('get',kind+'.tekton.dev','-A','-o','json')['items']:
+                    meta=obj['metadata']
+                    if (meta['namespace']!='acp-java' or
+                        (kind=='pipelines' and meta['name']!='java-board') or
+                        (kind!='pipelines' and not obj.get('status',{}).get('completionTime'))):
+                        raise RuntimeError('共享或正在执行任务的集群，保留现有 Tekton coschedule 配置')
+            patch=dict(metadata=dict(resourceVersion=config['metadata']['resourceVersion']),
+                       spec=dict(pipeline=dict(coschedule='disabled')))
+            kubectl('patch','tektonconfig','config','--type=merge','-p',json.dumps(patch),'-o','json')
         wait_until(lambda: ready(get('tektonconfig','config')),name)
 
 
