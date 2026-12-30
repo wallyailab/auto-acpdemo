@@ -1,6 +1,8 @@
 # ACP 4.4.x 与 4.5.x 快速部署
 
-默认同时选择容器和 DevOps。指定完整版本，用 python3 demo-kit/modules.py plan --version "$version" 检查组合计划。只装容器时使用 demoModules: [container]；只装 Java 使用 demoModules: [devops]。各 Demo 模式均保留启用标记。完整触发测试需设置 devopsAcceptance: full。4.5.1 先读[独立仓库流程](../tools/acp-deploy-cli/series/4.5/README.md)，使用六机配置。以下五机示例仅用于 4.4.x。
+发布包不含日志 Quickstart 安装包。只有在私有运行目录另行放入匹配的官方包后，4.4.1、4.4.2 和 4.5.1 的容器场景才会自动安装日志。4.5.2 不启用日志。
+
+4.4.1、4.4.2、4.5.2 新任务默认并行启动容器、DevOps 和 [Mesh v2](../tools/acp-deploy-cli/demo-kit/servicemesh/README.md)，单独部署 Mesh 用 demoModules: [servicemesh]。4.5.1 默认容器和 DevOps。4.4.1、4.4.2 和 4.5.1 含容器的 Demo 自动预取并部署[单节点 ClickHouse 日志](../tools/acp-deploy-cli/demo-kit/logging/README.md)，与 Prometheus 并行，使用 Worker 本地盘，无需日志参数。整单验收还需核对 logging-acceptance.json。指定完整版本，用 python3 demo-kit/modules.py plan --version "$version" 检查组合计划。只装容器时使用 demoModules: [container]；只装 Java 使用 demoModules: [devops]。各 Demo 模式均保留启用标记。完整触发测试需设置 devopsAcceptance: full。4.5.2 不预取或部署日志。4.5.1 和 4.5.2 先读[独立仓库流程](../tools/acp-deploy-cli/series/4.5/README.md)，使用六机配置。以下五机示例仅用于 4.4.x。
 
 
 本文以 4.4.2 为实测示例。4.4.x 表示系列范围，不能直接用作命令参数。快速入口共用 series/4.4 的策略和模板。部署时以任务 spec 的完整版本为准，按[系列流程](../tools/acp-deploy-cli/series/README.md)核对目标版本。

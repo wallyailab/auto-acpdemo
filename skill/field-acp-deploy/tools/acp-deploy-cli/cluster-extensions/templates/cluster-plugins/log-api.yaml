@@ -1,5 +1,5 @@
 # Cluster Plugin template: Alauda Container Platform Log Essentials
-# Source: Logging Service 4.3 install_log ModuleInfo example and log-api package plugin-config.yaml.
+# Source: https://docs.alauda.cn/logging-service/4.4/install/ — Log Essentials ModuleInfo.
 # Usage: copy this object into values extensions.plugins[]. version/appVersion/packagePath 由 violet ac packages/download-app 解析。
 
 name: log-api

@@ -45,7 +45,7 @@ def deploy(values):
     if (len(matches) != 1 or matches[0]['instanceID'] != mirror['instanceID']
             or matches[0]['privateIP'] != address or host['ip'] == address
             or [n['privateIP'] for n in nodes if n.get('groupKey') == 'global-master'] != [host['ip']]
-            or values['global']['version']['acpVersion'] != '4.5.1'):
+            or values['global']['version']['acpVersion'] not in ('4.5.1', '4.5.2')):
         raise ValueError('Registry 或 Master 与本次任务不匹配')
     master = ssh_args(values)
     registry = ssh_args(dict(values, installerHost=dict(host, ip=address)))

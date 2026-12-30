@@ -48,10 +48,17 @@ class DemoSelectionTest(unittest.TestCase):
     def test_default_gates(self):
         plan = self.plan()
         self.assertEqual(plan["deploymentStatus"], "NOT_RUN")
-        self.assertEqual(plan["scenarioOverrides"]["demoModules"], ["container","devops"])
+        self.assertEqual(plan["scenarioOverrides"]["demoModules"], ["container","devops","servicemesh"])
         self.assertTrue({"verify-storage","verify-network","verify-hpa","verify-live-commit"} <= set(plan["requiredChecks"]))
         self.assertTrue({"acp-storage-operator", "topolvm-operator", "metrics-server", "metallb-operator", "metallb", "envoy-gateway-operator"} <= set(plan["dependencySet"]))
         self.assertNotIn("verify-network", self.plan("应用部署")["requiredChecks"])
+
+    def test_mesh(self):
+        plan = self.plan("网格流量治理")
+        self.assertEqual(plan["scenarioOverrides"]["demoModules"], ["servicemesh"])
+        self.assertEqual(plan["namespace"], "acp-mesh")
+        self.assertEqual(plan["containerDemoIds"], [])
+        self.assertIn("mesh-routing", plan["requiredChecks"])
 
     def test_java_board(self):
         plan = self.plan('Java 发布看板')

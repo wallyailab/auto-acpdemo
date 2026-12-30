@@ -38,7 +38,11 @@ for i in range(150):
  if not plan and i>0 and i%5==0 and any(
      c.get('reason')=='ConstraintsNotSatisfiable' and 'no operators found in package '+name in c.get('message','')
      for c in status.get('conditions',[])):
-  s.run(['kubectl',*n,'annotate',sub,name,'demo.acp/recheck='+str(time.time_ns()),'--overwrite'],check=True)
+  retry=s.run(['kubectl',*n,'annotate',sub,name,'demo.acp/recheck='+str(time.time_ns()),'--overwrite'],stderr=s.PIPE)
+  if retry.returncode and not any(msg in retry.stderr for msg in (
+      b'could not find the requested resource (get packagemanifests.',
+      b'unable to handle the request (get packagemanifests.')):
+   retry.check_returncode()
  if plan:
   ip=get('installplans.operators.coreos.com',plan,*n)
   if not ip['spec'].get('approved'):

@@ -1,5 +1,7 @@
 """Choose a stable Prometheus node using Kubernetes scheduling and disk data."""
 import json
+import fcntl
+from contextlib import contextmanager
 import re
 import subprocess
 import shlex
@@ -26,13 +28,14 @@ def requested(pod, key):
     return max(regular, init) + quantity(spec.get("overhead", {}).get(key, 0))
 
 
-def choose(rows, nodes, pods, policy, free, pinned=None):
+def choose(rows, nodes, pods, policy, free, pinned=None, component="Prometheus"):
     options = policy["placement"]
     storage = policy["storage"]
-    if storage["capacityGiB"] < 30 or storage["reservedGiB"] < 0:
-        raise ValueError("Prometheus 容量至少 30 GiB，预留不能为负")
+    minimum = 30 if component == "Prometheus" else 1
+    if storage["capacityGiB"] < minimum or storage["reservedGiB"] < 0:
+        raise ValueError(f"{component} 容量至少 {minimum} GiB，预留不能为负")
     candidates = []
-    for row in rows:
+    for row in sorted(rows, key=lambda r: options["preferredNode"] not in (r["privateIP"], r["instanceName"])):
         name, ip = row["instanceName"], row["privateIP"]
         if not name.startswith("global-worker") or (pinned and pinned != ip):
             continue
@@ -59,13 +62,28 @@ def choose(rows, nodes, pods, policy, free, pinned=None):
         except (OSError, ValueError, subprocess.SubprocessError):
             continue
         if disk >= storage["capacityGiB"] + storage["reservedGiB"]:
-            candidates.append((preferred, cpu, mem, disk, ip))
+            if preferred:
+                return ip
+            candidates.append((cpu, mem, disk, ip))
     if not candidates:
-        raise ValueError("Prometheus 无合格节点，检查固定落点、调度限制、可分配资源及磁盘")
+        raise ValueError(f"{component} 无合格节点，检查固定落点、调度限制、可分配资源及磁盘")
     return max(candidates)[-1]
 
 
+@contextmanager
+def placement_lock(folder):
+    with (folder / "placement.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
 def placement(rows, policy, folder, ssh, installed=False):
+    with placement_lock(folder):
+        other = read(folder / "logging-node.json").get("ip")
+        return _placement([r for r in rows if r["privateIP"] != other], policy, folder, ssh, installed)
+
+
+def _placement(rows, policy, folder, ssh, installed):
     path = folder / "prometheus-node.json"
     previous = read(path)
     pods = json.loads(ssh("kubectl get pods -A -o json"))["items"]

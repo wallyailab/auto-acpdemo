@@ -1,0 +1,12 @@
+# 仅用于 ACP 4.4 Global 短期演示。按实际动态 RWO StorageClass 修改。
+STORAGE_CLASS: topolvm
+# 官方 ck-single 原值依次为 5Gi、20Gi、5Gi、50Gi，共 80Gi。
+KEEPER_STORAGE_SIZE: 5Gi
+KAFKA_STORAGE_SIZE: 10Gi
+KAFKA_CONTROLLER_STORAGE_SIZE: 5Gi
+CK_STORAGE_SIZE: 20Gi
+# 仅影响 Kafka 队列，ClickHouse 的留存策略由官方 PLF 模板设置。
+KAFKA_RETENTION_MS: 3600000
+KAFKA_SEGMENT_MS: 600000
+# 麒麟 V11 默认路径。Alauda OS 请在首次安装前改为 /var/cpaas/data/nevermore。
+collectorDataDir: /cpaas/data/nevermore

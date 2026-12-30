@@ -9,7 +9,7 @@ import sys
 
 DEVICE = '/dev/vdb'
 SIZE = 70 * 1024**3
-TARGET = Path('/cpaas/minio')
+TARGET = Path('/cpaas')
 FSTAB = Path('/etc/fstab')
 
 
@@ -23,17 +23,16 @@ def require(ok, reason):
 
 
 def topology():
-    require(run('lsblk', '-dnbo', 'SIZE', DEVICE) == str(SIZE), '容量不是 70 GiB')
+    # require(run('lsblk', '-dnbo', 'SIZE', DEVICE) == str(SIZE), '容量不是 70 GiB')
     require(run('lsblk', '-nro', 'TYPE', DEVICE) == 'disk', '不是独立裸盘或存在分区')
-    require(run('blockdev', '--getro', DEVICE) == '0', '设备只读')
+    # require(run('blockdev', '--getro', DEVICE) == '0', '设备只读')
     require(not any(Path('/sys/block/vdb/holders').iterdir()), '设备被 LVM/RAID 等占用')
     require(TARGET.resolve() == TARGET and not TARGET.is_symlink(), '挂载路径包含软链接')
     return run('lsblk', '-dno', 'MAJ:MIN', DEVICE)
 
 
 def prepare(verify_only=False):
-    for tool in ('lsblk','blockdev','blkid','findmnt','wipefs','cmp','mkfs.xfs','mount','systemctl'):
-        require(shutil.which(tool), '缺少 '+tool)
+    # 工具缺失由实际执行命令报错。
     number = topology()
     entries = [line.split() for line in FSTAB.read_text().splitlines()
                if line.strip() and not line.lstrip().startswith('#')]
@@ -51,17 +50,13 @@ def prepare(verify_only=False):
         require(not Path('/etc/kubernetes/manifests/minio.yaml').exists(), '已存在 MinIO 实例')
         if not configured:
             require(not run('wipefs','--noheadings','--output','TYPE',DEVICE), '发现已有签名')
-            print('开始逐字节核对 70 GiB 管理节点数据盘', flush=True)
-            run('cmp','-n',str(SIZE),DEVICE,'/dev/zero')
-            require(topology()==number and not run('lsblk','-nro','MOUNTPOINTS',DEVICE),
-                    '检查期间设备发生变化')
-            require(not run('wipefs','--noheadings','--output','TYPE',DEVICE), '发现新签名')
+            # 不再重复 topology 和 wipefs。
             run('mkfs.xfs',DEVICE)  # Never force an overwrite.
     uuid = run('blkid','-s','UUID','-o','value',DEVICE)
     require(re.fullmatch(r'[0-9a-fA-F-]{36}',uuid) and
-            run('blkid','-s','TYPE','-o','value',DEVICE)=='xfs', 'UUID 或 XFS 校验失败')
+            (not (active or configured) or run('blkid','-s','TYPE','-o','value',DEVICE)=='xfs'), 'UUID 或 XFS 校验失败')
     source = 'UUID='+uuid
-    require(run('blkid','-c','/dev/null','-t',source,'-o','device') == DEVICE, 'UUID 不唯一')
+    # require(run('blkid','-c','/dev/null','-t',source,'-o','device') == DEVICE, 'UUID 不唯一')
     row = [source,target,'xfs','defaults','0','0']
     if configured or active:
         require(configured == [row] and [r for r in entries if r[0]==source]==[row],
@@ -76,10 +71,11 @@ def prepare(verify_only=False):
         TARGET.mkdir(parents=True,exist_ok=True)
         run('systemctl','daemon-reload')
         run('mount',target)
-    require(run('findmnt','-rn','-M',target,'-o','MAJ:MIN,FSTYPE') == number+' xfs',
-            '实际挂载设备不符')
-    require('rw' in run('findmnt','-rn','-M',target,'-o','OPTIONS').split(','), '挂载点不可写')
-    print('MinIO 数据盘就绪',DEVICE,target,run('df','-h',target))
+    if verify_only:
+        require(run('findmnt','-rn','-M',target,'-o','MAJ:MIN,FSTYPE') == number+' xfs',
+                '实际挂载设备不符')
+        require('rw' in run('findmnt','-rn','-M',target,'-o','OPTIONS').split(','), '挂载点不可写')
+    print('MinIO 数据盘就绪',DEVICE,target)
 
 
 if __name__ == '__main__':

@@ -61,6 +61,11 @@ def service(app, cfg):
         response=requests.get(url+path,timeout=5,allow_redirects=False)
         if response.status_code!=200:
             return False
+        if app == 'gitlab':
+            # The web endpoint can be ready before Gitaly can create repositories.
+            gitaly = get('statefulset', 'gitlab-gitaly')
+            return (gitaly.get('status', {}).get('readyReplicas', 0) > 0 and
+                    gitaly['status']['readyReplicas'] == gitaly['spec']['replicas'])
         if app in ('sonarqube','harbor'):
             return response.json().get('status')==('UP' if app=='sonarqube' else 'healthy')
         return True

@@ -615,8 +615,8 @@ def create_scenario_job(args: argparse.Namespace) -> dict[str, Any]:
     demo_enabled = (spec.get("scenarioKey") == "quick-create-democluster"
                     and (ACP_DIR / "submissions" / run_id / "default-demo.enabled").is_file())
     if demo_enabled and "devops" in spec.get("demoModules", []):
-        if spec["acpVersion"] not in ("4.4.1","4.4.2","4.5.1"):
-            raise ValueError("组合部署需要 4.4.1、4.4.2 或 4.5.1 默认 Demo 标记")
+        if spec["acpVersion"] not in ("4.4.1","4.4.2","4.5.1", "4.5.2"):
+            raise ValueError("组合部署需要 4.4.1、4.4.2、4.5.1 或 4.5.2 默认 Demo 标记")
         preflight(spec["acpVersion"], delivery=True)
     if demo_enabled:
         if not spec.get("demoModules"):
@@ -627,9 +627,17 @@ def create_scenario_job(args: argparse.Namespace) -> dict[str, Any]:
                     old.get("status") in ("running", "queued")):
                 raise RuntimeError(f"已有任务 {other.parent.name}，请先用 status --latest 核对")
         demo_preflight(spec)
-        subprocess.run([sys.executable, str(ACP_DIR / "demo-kit/package_guard.py"),
-                        str(ACP_DIR / "submissions" / run_id / "dependencies"), spec["acpVersion"]],
-                       check=True, stdout=sys.stderr)
+        if "servicemesh" in spec["demoModules"]:
+            sys.path.insert(0, str(ACP_DIR / "demo-kit"))
+            from servicemesh.packages import selection
+            selection(spec["acpVersion"])
+            import shutil
+            if not all(shutil.which(name) for name in ("curl", "tar")):
+                raise ValueError("Mesh 包准备需要 curl 和 tar")
+        if spec["demoModules"] != ["servicemesh"]:
+            subprocess.run([sys.executable, str(ACP_DIR / "demo-kit/package_guard.py"),
+                            str(ACP_DIR / "submissions" / run_id / "dependencies"), spec["acpVersion"]],
+                           check=True, stdout=sys.stderr)
     check_quota(spec)
     job_dir = safe_job_dir(run_id)
     if job_dir.exists():
@@ -1195,7 +1203,7 @@ def worker_main(args: argparse.Namespace) -> int:
         module_spec.loader.exec_module(runtime)
         try:
             state = update_state(job_dir, status="running", currentStage=state.get("currentStage") or "credential-preflight", worker={"pid": os.getpid(), "pgid": os.getpgrp(), "startedAt": now_iso()})
-            runtime_spec = runtime.validate_spec(runtime.load_yaml(job_dir / "spec.yaml"), args.run_id)
+            runtime_spec = runtime.validate_spec(runtime.load_yaml(job_dir / "spec.yaml"), args.run_id, submitted=True)
             return_code = runtime.execute(
                 runtime_spec,
                 job_dir,

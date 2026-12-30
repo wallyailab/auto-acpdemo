@@ -56,4 +56,4 @@ workflow:
   - workload-if-requested
   - verify-workload-if-requested
   - demos-if-requested
-  deliveryPatches: ["4.5.1"]
+  deliveryPatches: ["4.5.1", "4.5.2"]

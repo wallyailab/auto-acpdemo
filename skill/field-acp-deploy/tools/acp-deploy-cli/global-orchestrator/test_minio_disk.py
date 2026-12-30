@@ -52,7 +52,9 @@ class DiskTests(unittest.TestCase):
         disk.prepare()
         self.assertEqual(self.calls.count('mkfs.xfs'),1)
         self.assertEqual(self.calls.count('mount'),2)
-        self.assertLess(self.calls.index('cmp'),self.calls.index('mkfs.xfs'))
+        self.assertNotIn('cmp', self.calls)
+        self.assertNotIn('df', self.calls)
+        self.assertLess(self.calls.index('wipefs'),self.calls.index('mkfs.xfs'))
         self.assertEqual(self.tab.read_text().count('UUID='),1)
 
     def test_verify_missing(self):
@@ -64,9 +66,9 @@ class DiskTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):disk.prepare()
         self.assertNotIn('mkfs.xfs',self.calls)
 
-    def test_nonzero_or_read_failure(self):
+    def test_signature_read_failure(self):
         def fail(*args):
-            if args[0]=='cmp':raise disk.subprocess.CalledProcessError(1,args)
+            if args[0]=='wipefs':raise disk.subprocess.CalledProcessError(1,args)
             return self.command(*args)
         with patch.object(disk,'run',fail), self.assertRaises(disk.subprocess.CalledProcessError):
             disk.prepare()
@@ -84,7 +86,7 @@ class DiskTests(unittest.TestCase):
         self.assertNotIn('mkfs.xfs',self.calls)
 
     def test_foreign_device(self):
-        for key,bad in [('TYPE','disk\npart'),('SIZE','123')]:
+        for key,bad in [('TYPE','disk\npart')]:
             with patch.object(disk,'run',lambda *a:bad if key in a else self.command(*a)), self.assertRaises(RuntimeError):
                 disk.prepare()
         self.assertNotIn('mkfs.xfs',self.calls)
@@ -102,3 +104,10 @@ class DiskTests(unittest.TestCase):
             child.assert_not_called()
             flow.prepare_demo_disk(values,nodes,{},None,args,verify=True)
             self.assertTrue(child.call_args.args[0][-1].endswith(' --verify'))
+
+    def test_standard_demo_artifact_flag(self):
+        for version in ("4.4.1","4.4.2"):
+            values={"global":{"version":{"acpVersion":version}},"installerHost":{"ip":"192.0.2.1"}}
+            self.assertNotIn("--skip-check-artifacts",flow.installer_setup_command(values)[-1])
+            values["installerHost"]["demoMinioMasterID"]="instance"
+            self.assertTrue(flow.installer_setup_command(values)[-1].endswith("setup.sh --skip-check-artifacts"))

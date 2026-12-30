@@ -13,7 +13,7 @@ demos:
     workflow: java-board
     status: implemented
     scenario: quick-create-democluster
-    acpVersions: [4.4.1, 4.4.2, 4.5.1]
+    acpVersions: [4.4.1, 4.4.2, 4.5.1, 4.5.2]
     namespace: acp-java
     prerequisites: [PostgreSQL, Redis, GitLab, Nexus, SonarQube, Harbor, Tekton, Connectors, Artifact Hub Shim]
     checks: [verify-connectors, verify-maven-cache, verify-quality-gate, verify-harbor-digest, verify-live-commit]

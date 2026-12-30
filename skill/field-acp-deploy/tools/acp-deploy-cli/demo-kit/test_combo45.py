@@ -8,7 +8,7 @@ from transfer import slot
 
 class Combo45(unittest.TestCase):
     def test_parallel_delivery45(self):
-        for version in ("4.4.1","4.4.2","4.5.1"):
+        for version in ("4.4.1","4.4.2","4.5.1","4.5.2"):
             with self.subTest(version=version):
                 self.check_parallel(version)
 
@@ -16,7 +16,7 @@ class Combo45(unittest.TestCase):
         from modules import plan
         from acp_deploy_common.scenario_policy import resolve
         spec=resolve(dict(acpVersion=version))
-        self.assertEqual(spec["demoModules"], ["container","devops"])
+        self.assertEqual(spec["demoModules"], ["container","devops"] + (["servicemesh"] if version != "4.5.1" else []))
         self.assertEqual(resolve(dict(acpVersion=version,demoModules=["container"]))["demoModules"],["container"])
         steps=plan(",".join(spec["demoModules"]),version)["steps"]
         barrier=threading.Barrier(2,timeout=4)

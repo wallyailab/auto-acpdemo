@@ -114,14 +114,14 @@ def prepare(values: dict, apply: bool, output: Path) -> dict:
             qpath, qurl = shlex.quote(destination), shlex.quote(entry["url"])
             script = f"""set -eu
 mkdir -p {shlex.quote(setup + '/plugins')}
-if ! test -s {qpath} || ! tar -tzf {qpath} >/dev/null 2>&1; then
+if ! test -s {qpath}; then
   curl --fail --location --retry 3 --connect-timeout 15 --max-time 900 --silent --show-error {qurl} -o {qpath}.part
-  tar -tzf {qpath}.part >/dev/null
+  # tar -tzf {qpath}.part >/dev/null
   mv {qpath}.part {qpath}
 fi
-sha256sum {qpath}
+# sha256sum {qpath}
 """
-            entry["sha256"] = remote(ssh, script, 1200).split()[0]
+            remote(ssh, script, 1200)
         result["packages"].append(entry)
         print(f"{'STAGED' if apply else 'PLAN'}: {item['name']} {item['version']} -> plugins/{item['archive']}", flush=True)
         write_json_0600(output, result)

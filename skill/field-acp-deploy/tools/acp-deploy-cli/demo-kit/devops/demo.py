@@ -85,7 +85,7 @@ class Cluster:
             ipaddress.IPv4Address(ip)
         a,b,c,d=self.workers
         self.version=yaml.safe_load((job/'spec.yaml').read_text())['acpVersion'].lstrip('v')
-        if self.version=='4.5.1':
+        if self.version.startswith('4.5.'):
             from registry45 import external
             self.registry,self.auth=external(job,self.values,rows)
         else:
@@ -95,7 +95,7 @@ class Cluster:
         self.nexus='http://'+a+':30081'
         self.sonar='http://'+a+':30090'
         self.pipeline,self.runobj=manifests(self.registry,self.git,self.harbor,d,'main')
-        if self.version=='4.5.1':
+        if self.version.startswith('4.5.'):
             task=self.pipeline['spec']['tasks'][0]['taskSpec']
             build,=[s for s in task['steps'] if s['name']=='build-publish']
             task.setdefault('volumes',[]).append(dict(name='base-auth',secret=dict(secretName='global-registry-auth')))
@@ -172,7 +172,10 @@ kubectl -n nativestor-system wait --for=condition=Ready storagecluster/topolvm -
             state=current(self.folder,self.folder/"acceptance.json")
             module=current(self.folder,self.folder/"module-status.json")
             failed=module.get("steps",{}).get("container.verify",{}).get("status") in ("FAILED","BLOCKED")
-            if signal.get("status")=="FAILED" or failed or state.get("status")=="BLOCKED":
+            # The container branch retries its failed suffix once. Wait for the
+            # scheduler's final verdict while that same attempt is still active.
+            retrying=module.get("steps",{}).get("container.verify",{}).get("status")=="RUNNING"
+            if failed or (not retrying and (signal.get("status")=="FAILED" or state.get("status")=="BLOCKED")):
                 raise RuntimeError("本轮存储未就绪且安装已终止，停止等待")
             for _ in range(5):
                 time.sleep(1)
@@ -306,8 +309,8 @@ def deploy(run, container=True, status=False, full=False):
         raise ValueError('任务号无效')
     job=CLI/'global-orchestrator/jobs'/run
     spec=yaml.safe_load((job/'spec.yaml').read_text())
-    if (spec.get('scenarioKey') or spec.get('scenario',{}).get('key'))!='quick-create-democluster' or spec['acpVersion'].lstrip('v') not in ('4.4.1','4.4.2','4.5.1'):
-        raise ValueError('仅支持 4.4.1、4.4.2 和 4.5.1 默认单集群任务')
+    if (spec.get('scenarioKey') or spec.get('scenario',{}).get('key'))!='quick-create-democluster' or spec['acpVersion'].lstrip('v') not in ('4.4.1','4.4.2','4.5.1', "4.5.2"):
+        raise ValueError('仅支持 4.4.1、4.4.2、4.5.1 和 4.5.2 默认单集群任务')
     folder=CLI/'submissions'/run
     report=folder/'module-status.json'
     if status:
@@ -318,7 +321,7 @@ def deploy(run, container=True, status=False, full=False):
     phase=stages.get('deploy-demo',{}).get('status')
     in_job=(state['status']=='running' and phase=='running' and
             stages.get('collect-summary',{}).get('status')=='success' and
-            spec.get('demoModules')==(['container','devops'] if container else ['devops']))
+            [m for m in spec.get('demoModules',[]) if m in ('container','devops')]==(['container','devops'] if container else ['devops']))
     if not in_job and state['status']!='success':
         raise ValueError('平台尚未验收')
     os.umask(0o077)

@@ -79,15 +79,17 @@ def find_archive(html: str, archive: str, base: str) -> str:
         candidates.append(urllib.parse.urlunsplit((object_parts.scheme, object_parts.netloc, object_parts.path, "download=1", "")))
     if not candidates:
         # Some listing responses render object paths as plain text.
-        for match in re.finditer(r"[^\s\"'<>]*" + re.escape(archive), html):
-            candidates.append(urllib.parse.urljoin(base, match.group(0)))
+        # Match a complete path. A .tgz.sig alone must not invent a .tgz URL.
+        for token in re.findall(r"""[^\s"'<>]+""", html):
+            if token == archive or token.endswith("/" + archive):
+                candidates.append(urllib.parse.urljoin(base, token))
     unique = sorted(set(candidates))
     if len(unique) != 1:
         raise ValueError(f"内网仓库未找到唯一 archive：{archive}，候选数={len(unique)}")
     return unique[0]
 
 
-def resolve_one(archive: str, base: str, timeout: int = 30) -> tuple[str, str]:
+def resolve_one(archive: str, base: str, timeout: int = 30, *, open_listing=None) -> tuple[str, str]:
     """Resolve one archive, including build-package fallback listings."""
     meta = archive_metadata(archive)
     prefixes = [package_prefix(archive)]
@@ -99,7 +101,7 @@ def resolve_one(archive: str, base: str, timeout: int = 30) -> tuple[str, str]:
     found: list[tuple[str, str]] = []
     for prefix in prefixes:
         listing = internal_listing_url(base, archive, prefix)
-        with urllib.request.urlopen(listing, timeout=timeout) as response:
+        with (open_listing or urllib.request.urlopen)(listing, timeout=timeout) as response:
             html = response.read().decode("utf-8", "replace")
         try:
             found.append((listing, find_archive(html, archive, base)))

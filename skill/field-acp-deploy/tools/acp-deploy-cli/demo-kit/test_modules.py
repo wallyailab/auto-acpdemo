@@ -46,7 +46,7 @@ class ModuleTests(unittest.TestCase):
         steps = pipeline["spec"]["tasks"][0]["taskSpec"]["steps"]
         self.assertEqual([s["name"] for s in steps], ["checkout","test-package","quality-gate","build-publish","rollout"])
         self.assertEqual(len(run["spec"]["workspaces"]),7)
-        for key in ('ai','servicemesh','container,ai'):
+        for key in ('ai','container,ai'):
             self.assertEqual(plan(key,'4.4.2')['status'],'BLOCKED')
         self.assertEqual(plan('container','4.5.1')['status'],'READY')
         self.assertEqual(plan('container,devops','4.5.1')['status'],'READY')

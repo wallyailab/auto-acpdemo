@@ -1345,6 +1345,8 @@ def ctyun_repository_spec(values: dict[str, Any]) -> dict[str, Any]:
     version_parts = platform_version.removeprefix("v").split(".")
     version_directory = f"v{version_parts[0]}.{version_parts[1]}"
     directory_prefix = f"{root_prefix}{version_directory}/"
+    if archive_name == "installer-core-v4.5.2-x86.tar":
+        directory_prefix += "intl/"
     directory_query = urllib.parse.urlencode({"bucket": bucket, "prefix": directory_prefix})
     listing_url = urllib.parse.urlunparse((parsed.scheme, parsed.netloc, parsed.path or "/", "", directory_query, ""))
     package_path = str(require(get(values, "installerHost.packagePath", ""), "installerHost.packagePath 不能为空")).strip()
@@ -1677,6 +1679,9 @@ def installer_setup_command(values: dict[str, Any]) -> list[str]:
         if not get(values, "installerHost.mirror.privateIP", ""):
             raise ValueError("4.5 缺少外部 Registry")
         remote_command = f"cd {shlex.quote(setup_dir)} && bash /root/acp45/setup.sh"
+    elif (get(values, "installerHost.demoMinioMasterID", "") and
+          get(values, "global.version.acpVersion", "") in ("4.4.1", "4.4.2")):
+        remote_command += " --skip-check-artifacts"
     return ssh_command(installer_host_with_ssh(values), values, remote_command)
 
 
@@ -2023,13 +2028,31 @@ def prepare_demo_disk(values, nodes, state, state_file, args, verify=False):
                        and n["role"] == "control-plane" for n in nodes)):
         raise ValueError("MinIO 数据盘目标与已核验的管理节点不一致")
     if args.dry_run or not args.yes:
-        print("DRY_RUN: 管理节点 /dev/vdb 70 GiB → /cpaas/minio，未操作磁盘")
+        print("DRY_RUN: 管理节点 /dev/vdb 70 GiB → /cpaas，未操作磁盘")
         return
     script = Path(__file__).with_name("minio_disk.py").read_text()
     command = "python3 -c " + shlex.quote(script) + (" --verify" if verify else "")
     stage = "verifyMinioDisk" if verify else "prepareMinioDisk"
-    print(stage, "管理节点 /dev/vdb → /cpaas/minio", flush=True)
+    print(stage, "管理节点 /dev/vdb → /cpaas", flush=True)
     run_child(ssh_command(host, values, command), 1800, stage, state, state_file)
+
+
+def with_mesh_packages(values, state, state_file, args, publish=False):
+    from concurrent.futures import ThreadPoolExecutor
+    sys.path.insert(0, str(ACP_DEPLOY_DIR / "demo-kit"))
+    from servicemesh.packages import stage_packages
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        task = pool.submit(stage_packages, values, state_file.parent, publish)
+        action = run_bootstrap_packages if publish else run_download_installer
+        action(values, state, state_file, args)
+        try:
+            task.result()
+        except Exception:
+            stage = "bootstrapPackages" if publish else "downloadInstaller"
+            state["status"] = "failed"
+            update_stage(state, stage, {"status": "failed", "reason": "Mesh 包准备失败"})
+            save_state(state_file, state)
+            raise
 
 
 def parallel_demo_prepare(values, nodes, state, state_file, args):
@@ -2038,7 +2061,10 @@ def parallel_demo_prepare(values, nodes, state, state_file, args):
     child = {"valuesFile": state["valuesFile"], "stages": {}}
     journal = state_file.with_name("bootstrap-progress.json")
     with ThreadPoolExecutor(max_workers=1) as pool:
-        task = pool.submit(run_bootstrap_packages, values, child, journal, args)
+        if get(values, "installerHost.demoMesh", False):
+            task = pool.submit(with_mesh_packages, values, child, journal, args, True)
+        else:
+            task = pool.submit(run_bootstrap_packages, values, child, journal, args)
         try:
             prepare_demo_disk(values, nodes, state, state_file, args)
         finally:
@@ -2422,7 +2448,10 @@ def main() -> int:
         platform_access_notification = None
 
         if args.step in {"download-installer", "all"} and should_run("downloadInstaller"):
-            run_download_installer(values, state, state_file, args)
+            if args.yes and not args.dry_run and get(values, "installerHost.demoMesh", False):
+                with_mesh_packages(values, state, state_file, args)
+            else:
+                run_download_installer(values, state, state_file, args)
 
         if args.step in {"install-ac-cli", "all"} and should_run("installAcCli"):
             run_install_ac_cli(values, state, state_file, args)
@@ -2444,7 +2473,6 @@ def main() -> int:
             run_setup_installer(values, state, state_file, args)
 
         if args.step in {"install-global", "all"} and should_run("installGlobal"):
-            prepare_demo_disk(values, validated_nodes, state, state_file, args, verify=True)
             run_install_global(values, state, state_file, platform_values_file, args)
             if args.yes and not args.dry_run:
                 access_file = write_platform_access_file(values, state_file)

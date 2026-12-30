@@ -24,13 +24,21 @@ def merge(base, override):
 
 
 def modules(value):
-    order = ("container", "devops")
+    order = ("container", "devops", "servicemesh")
     if not isinstance(value, list) or not value or any(x not in order for x in value):
-        raise ValueError("demoModules 只接受非空的 container、devops 列表")
+        raise ValueError("demoModules 只接受非空的 container、devops、servicemesh 列表")
     return [x for x in order if x in value]
 
 
-def resolve(spec):
+LOGGING_VERSIONS = ("4.4.1", "4.4.2", "4.5.1")
+
+
+def default_logging(version, selected):
+    return (version in LOGGING_VERSIONS and "container" in selected
+            and (ROOT.parent / "demo-kit/logging/alauda-log-quickstart-v4.4.0.tgz").is_file())
+
+
+def resolve(spec, *, submitted=False):
     keys = {k for k in (spec.get("scenarioKey"), (spec.get("scenario") or {}).get("key")) if k}
     if len(keys) > 1:
         raise ValueError("scenarioKey 与 scenario.key 冲突")
@@ -85,13 +93,32 @@ def resolve(spec):
         if global_spec[role] != template["global"][role]:
             raise ValueError(f"默认场景不支持修改 {role}，请使用 custom 场景")
     result["execution"]["resourceBudget"] = QUOTA.copy()
-    if version in ("4.4.1", "4.4.2", "4.5.1"):
-        result["demoModules"] = modules(spec.get("demoModules", inputs.get("demoModules", ["container","devops"])))
+    defaults = ["container", "devops"]
+    if version in ("4.4.1", "4.4.2", "4.5.2") and not submitted:
+        defaults.append("servicemesh")
+    requested = spec.get("demoModules", inputs.get("demoModules", defaults))
+    if isinstance(requested, list) and "servicemesh" in requested and version not in ("4.4.1", "4.4.2", "4.5.2"):
+        raise ValueError("Mesh 仅支持 4.4.1、4.4.2 和 4.5.2")
+    if version in ("4.4.1", "4.4.2", "4.5.1", "4.5.2"):
+        result["demoModules"] = modules(requested)
         result["devopsAcceptance"]=spec.get("devopsAcceptance",inputs.get("devopsAcceptance","basic"))
         if result["devopsAcceptance"]=="full" and "devops" not in result["demoModules"]:
             raise ValueError("完整 DevOps 验收需要选择 devops 模块")
         if result["devopsAcceptance"] not in ("basic","full"):
             raise ValueError("devopsAcceptance 仅支持 basic 或 full")
+    # Preserve a package-only request and the original scope of stored jobs.
+    packages = spec.get("loggingPackages", inputs.get("loggingPackages", False))
+    automatic = (not submitted and "loggingPackages" not in spec and "loggingPackages" not in inputs
+                 and default_logging(version, result.get("demoModules", [])))
+    deploy = spec.get("loggingDeploy", inputs.get("loggingDeploy", automatic))
+    if not isinstance(packages, bool) or not isinstance(deploy, bool):
+        raise ValueError("loggingPackages 和 loggingDeploy 仅接受 true 或 false")
+    if packages or deploy:
+        if version not in LOGGING_VERSIONS:
+            raise ValueError("日志部署仅支持 ACP 4.4.1 / 4.4.2 / 4.5.1")
+        result["loggingPackages"] = True
+        if deploy:
+            result["loggingDeploy"] = True
     return result
 
 

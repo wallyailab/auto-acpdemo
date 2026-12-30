@@ -14,9 +14,22 @@ for p in (config, dest):
         raise SystemExit("配置和目标目录必须位于 Git 仓库外")
 sample = json.loads((root / "config.example.json").read_text())
 values = json.loads(config.read_text())
+# Existing site files remain usable for deployments without object-store redirects.
+if isinstance(values, dict):
+    for key in ("objectInternal", "objectPublic"):
+        if key not in values:
+            values[key] = sample[key]
+            print("尚未配置对象存储跳转地址", key)
 if not isinstance(values, dict) or values.keys() != sample.keys():
     raise SystemExit("配置字段必须与示例一致，禁止添加凭据")
 for field, value in values.items():
+    if field in ("objectInternal", "objectPublic"):
+        if value == sample[field]:
+            continue
+        if isinstance(value, str) and value.startswith("[") and value.endswith("]"):
+            import ipaddress
+            ipaddress.IPv6Address(value[1:-1])
+            continue
     pattern = {
         "bucket": r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]",
         "region": r"[a-zA-Z0-9-]{2,64}",

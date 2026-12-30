@@ -1,6 +1,7 @@
 """ACP 4.4.2 Storage Essentials management API."""
 import json
 import shlex
+import subprocess
 import time
 
 NS = "nativestor-system"
@@ -15,19 +16,29 @@ def enable(get, ssh, version):
         if not any(c["name"] == channel and c["currentCSV"] == name+"."+version(name)
                    for c in manifest["channels"]):
             raise ValueError("存储目录版本不匹配 " + name)
-    sf = get("storagefoundation default")
-    operators = sf["spec"].get("operators", [])
-    update = list(operators)
-    for name in PACKAGES:
-        old = next((x for x in operators if x["name"] == name), None)
-        if old and not old["enabled"]:
-            raise ValueError("存储组件已显式禁用 " + name)
-        if not old:
-            update.append(dict(name=name, enabled=True, upgradePolicy=dict(mode="Automatic")))
-    if operators != update:
-        patch = dict(metadata=dict(resourceVersion=sf["metadata"]["resourceVersion"]),
-                     spec=dict(operators=update))
-        ssh("kubectl patch storagefoundation default --type=merge -p " + shlex.quote(json.dumps(patch)))
+    for attempt in range(5):
+        sf = get("storagefoundation default")
+        operators = sf["spec"].get("operators", [])
+        update = list(operators)
+        for name in PACKAGES:
+            old = next((x for x in operators if x["name"] == name), None)
+            if old and not old["enabled"]:
+                raise ValueError("存储组件已显式禁用 " + name)
+            if not old:
+                update.append(dict(name=name, enabled=True, upgradePolicy=dict(mode="Automatic")))
+        if operators != update:
+            patch = dict(metadata=dict(resourceVersion=sf["metadata"]["resourceVersion"]),
+                         spec=dict(operators=update))
+            try:
+                ssh("kubectl patch storagefoundation default --type=merge -p " + shlex.quote(json.dumps(patch)))
+            except subprocess.CalledProcessError as exc:
+                if exc.returncode != 1 or attempt == 4:
+                    raise
+                time.sleep(1)
+                if get("storagefoundation default")["metadata"]["resourceVersion"] == sf["metadata"]["resourceVersion"]:
+                    raise
+                continue
+        break
     for _ in range(120):
         sf = get("storagefoundation default")
         if ready(sf, version):

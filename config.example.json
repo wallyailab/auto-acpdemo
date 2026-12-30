@@ -6,5 +6,7 @@
   "packages": "packages.invalid",
   "bucket": "example-bucket",
   "catalog": "catalog.invalid",
-  "mirror": "mirror.invalid"
+  "mirror": "mirror.invalid",
+  "objectInternal": "object-internal.invalid",
+  "objectPublic": "object-public.invalid"
 }

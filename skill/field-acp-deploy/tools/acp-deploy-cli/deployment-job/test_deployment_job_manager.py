@@ -19,10 +19,12 @@ class DeploymentJobManagerTest(unittest.TestCase):
     def test_default_demo_submission(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "spec.yaml"
-            for version, count in [("4.4.2", 5), ("4.5.0", 6)]:
+            for version, count in [("4.4.1", 5), ("4.4.2", 5), ("4.5.0", 6), ("4.5.1", 6), ("4.5.2", 6)]:
                 path.write_text(f"workflowKind: scenario-workflow\nacpVersion: {version}\n")
                 spec, _, identity = MODULE.inspect_scenario_spec(path, "demo-20261215-120000-abcd")
                 self.assertEqual(identity, "scenario:quick-create-democluster")
+                self.assertEqual(bool(spec.get("loggingDeploy")), version in ("4.4.1","4.4.2","4.5.1") and (Path(MODULE.ACP_DIR) / "demo-kit/logging/alauda-log-quickstart-v4.4.0.tgz").is_file())
+                self.assertEqual(bool(spec.get("loggingPackages")), version in ("4.4.1","4.4.2","4.5.1") and (Path(MODULE.ACP_DIR) / "demo-kit/logging/alauda-log-quickstart-v4.4.0.tgz").is_file())
                 image = spec["cloudInstances"]["image"]
                 self.assertEqual(image["imageName"], "Kylin-Server_V11-x86_64")
                 self.assertFalse(image.get("imageID"))

@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 import time
+import subprocess
 from run_progress import read, write, now
 from devops.catalog import hub_ref
 
@@ -55,14 +56,16 @@ print(digest)
 def get_run(c, name):
     if not re.fullmatch("[a-z0-9][-a-z0-9.]{0,252}", name):
         raise ValueError("非法 PipelineRun 名称")
-    return json.loads(
-        c.ssh(
-            "kubectl -n acp-java get pipelinerun "
-            + name
-            + " --ignore-not-found --request-timeout=10s -o json"
-        )
-        or "{}"
-    )
+    command = f"kubectl -n acp-java get pipelinerun {name} --ignore-not-found --request-timeout=10s -o json"
+    # Read the same PipelineRun only. Never auto-replay a create, hook or push.
+    for attempt in range(4):
+        try:
+            return json.loads(c.ssh(command) or "{}")
+        except subprocess.CalledProcessError as exc:
+            if exc.returncode != 255 or attempt == 3:
+                raise
+            print("SSH interrupted, rechecking", name, flush=True)
+            time.sleep(3 * (attempt + 1))
 
 
 def validate(obj, key, mode, revision):
@@ -151,7 +154,7 @@ api=gitlab(url)
 project=api('GET','/projects/root%2Fjava-board')['id']
 base='/projects/'+str(project)+'/hooks'
 hook,=[h for h in api('GET',base) if h['url']=='http://el-java-push.acp-java.svc.cluster.local:8080']
-api('POST',base+'/'+str(hook['id'])+'/test/push')
+api('POST',base+'/'+str(hook['id'])+'/test/push_events')
 """
             )
             c.python(code, [c.git, token])

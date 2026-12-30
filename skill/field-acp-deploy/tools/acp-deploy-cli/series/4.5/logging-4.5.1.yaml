@@ -1,0 +1,16 @@
+# ACP 4.5 points to Logging Service 4.4. The single-node script is a separate artifact.
+version: "4.5.1"
+architecture: amd64
+registry: external
+storageClass: acp-log-local
+quickstart:
+  filename: alauda-log-quickstart-v4.4.0.tgz
+  sha256: df9d8d31ff07f9c06a8a9629d128d8384a3aed7fe70c5413212315702a6a5b14
+  variant: ck-single
+# PoC only. The exact ClickHouse operator is outside Quickstart's validated range.
+packages:
+  log-api: log-api.amd64.v4.4.6.tgz
+  log-agent: log-agent.amd64.v4.4.8.tgz
+  strimzi-kafka-operator: strimzi-kafka-operator.stable.amd64.v4.4.3.tgz
+  log-storage-operator: log-storage-operator.alpha.amd64.v4.4.12.tgz
+  clickhouse-operator: clickhouse-operator.stable.amd64.v4.5.2.tgz

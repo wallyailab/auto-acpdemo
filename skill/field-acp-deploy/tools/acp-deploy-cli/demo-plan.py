@@ -30,7 +30,7 @@ def main():
         if len(c)!=5 or c[0] not in {'0','1'}: continue
         if c[0]=='1':
             key = next((k for k, value in catalog_by_key.items() if value.get('name') == c[2] or c[2] in value.get('aliases', [])), '')
-            if a.container_only and module_keys.get(key) == 'devops': continue
+            if a.container_only and module_keys.get(key) != 'container': continue
             record = catalog_by_key.get(key, {})
             execution = record.get('execution', {})
             chosen.append({'key': key, 'module':c[1], 'demo':record.get('name', c[2]), 'dependencies':record.get('dependencies', [x.strip() for x in c[3].split('、') if x.strip()]), 'acceptance':record.get('acceptance',c[4]) if key=='java-board' else c[4], 'execution':execution, 'executionSupported': bool(execution.get('workflow') or execution.get('demoIds')) and execution.get('status', 'implemented') not in {'planned', 'pending-template'}})
@@ -54,15 +54,21 @@ def main():
         plan['moduleEntry'] = 'demo-kit/modules.py'
     plan['requiredChecks'] = [check for row in chosen for check in row['execution'].get('checks', [])]
     if chosen and not a.container_only:
-        plan['scenarioOverrides']={'demoModules':[k for k in ('container','devops') if any(module_keys.get(item['key'])==k for item in chosen)]}
+        plan['scenarioOverrides']={'demoModules':[k for k in ('container','devops','servicemesh') if any(module_keys.get(item['key'])==k for item in chosen)]}
     if 'java-board' in selected_keys:
         plan['fullChecks']=[check for row in chosen for check in row['execution'].get('fullChecks',[])]
         plan['moduleNamespaces'] = {'devops': 'acp-java'}
         if 'container' in plan['modules']:
             plan['moduleNamespaces']['container'] = a.namespace
-            plan['scenarioOverrides'] = {'demoModules': ['container','devops']}
+
         else:
             plan['namespace'] = 'acp-java'
+    if 'mesh-traffic' in selected_keys:
+        plan.setdefault('moduleNamespaces', {})['servicemesh'] = 'acp-mesh'
+        if 'container' in plan['modules']:
+            plan['moduleNamespaces']['container'] = a.namespace
+        elif 'devops' not in plan['modules']:
+            plan['namespace'] = 'acp-mesh'
     if 'stateful-storage' in container_ids:
         plan['requiredChecks'].append('verify-storage')
     if any(row['execution'].get('workflow') == 'service-exposure' for row in chosen):

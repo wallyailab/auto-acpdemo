@@ -34,7 +34,7 @@ python3 scripts/acp_demo.py verify --config env.yaml
 
 - 逐项检查就绪副本、镜像 ID、事件、任务完成和定时调度记录。模拟结果与 APPLIED 都不能证明现场可用。
 - 仅在已授权临时变更时使用 `verify --exercise`。普通验证未演练的项目应单列。持久化需验证重建后数据，HPA 采集指标不代表已完成负载扩缩容。
-- 根据[交付说明](references/demo-documentation.md)和[模板](assets/demo-guide.template.md)整理记录。按[反馈规则](../field-acp-deploy/references/demo-handoff.md)返回实际验证的应用链接。选择服务暴露时必须验证 Gateway，NodePort 仅供排障。
+- 根据[交付说明](references/demo-documentation.md)和[模板](references/demo-guide.template.md)整理记录。按[反馈规则](../field-acp-deploy/references/demo-handoff.md)返回实际验证的应用链接。选择服务暴露时必须验证 Gateway，NodePort 仅供排障。
 - 仅按用户指定 ID 执行 `destroy --config env.yaml --demo ID`，复核资源归属，说明剩余卷，不删除共享项目和平台组件。
 
 默认 Global 演示通过 Field 快速入口预备镜像，参见[自动排障与续跑](../field-acp-deploy/references/quick-start.md#自动排障与续跑)。独立应用模式沿用目标环境的镜像配置。

@@ -1,6 +1,6 @@
 # Demo training and handoff documentation
 
-Default to the [direct access link](../../field-acp-deploy/references/demo-handoff.md). The following [guide template](../assets/demo-guide.template.md) and instructions apply only when a training guide is explicitly requested.
+Default to the [direct access link](../../field-acp-deploy/references/demo-handoff.md). The following [guide template](demo-guide.template.md) and instructions apply only when a training guide is explicitly requested.
 
 ## Before deployment
 

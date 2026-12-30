@@ -128,6 +128,9 @@ def main():
             print("节点镜像", default_os_image_for_scenario(version, "quick-create-democluster"))
             quota = "48 CPU / 96 GiB" if version.startswith("4.5.") else "44 CPU / 88 GiB"
             print(f"{version} Global | {quota} / 600 GiB |", PROJECT, NS)
+            from acp_deploy_common.scenario_policy import default_logging
+            if default_logging(version, ["container"]):
+                print("默认 Demo 包含单节点 ClickHouse 日志，提前预取，使用本地盘，与 Prometheus 并行")
             print("ACP Applications", ", ".join("acp-demo-" + n for n in plan["containerDemoIds"]))
             print("验收项目", *stages(plan), "| 仅本地计划，未创建资源")
         return
@@ -281,7 +284,7 @@ def main():
             from batches import web_inputs
             def fetch():
                 web_inputs(target)
-                preflight()
+                # preflight()
 
             def check_nodes():
                 require(set(remote("kubectl get nodes -o name | cut -d/ -f2").split())

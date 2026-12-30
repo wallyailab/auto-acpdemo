@@ -66,5 +66,6 @@ esac''',
                     provision()
                 state.write_text("")
                 env["DIGEST"] = "wrong"
-                with self.assertRaisesRegex(RuntimeError, "验收失败"):
+                provision()  # successful import is not followed by another probe
+                with self.assertRaisesRegex(RuntimeError, "冲突"):
                     provision()

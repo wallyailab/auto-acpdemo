@@ -34,16 +34,14 @@ class Extensions:
         self.folder.mkdir(exist_ok=True,parents=True)
 
     def inventory(self):
-        self.snapshot=json.loads(self.cluster.ssh(guard.inventory_command()))
+        self.snapshot=guard.read_inventory(lambda: json.loads(self.cluster.ssh(guard.inventory_command())))
 
     def stage(self,name,version,archive):
         c=self.cluster
         host=c.workers[-1]
         # Do not import large toolchain bundles into a registry on the system disk.
-        if c.version=='4.5.1':
+        if c.version.startswith('4.5.'):
             c.ssh('mountpoint -q /cpaas/registry && test "$(findmnt -n -M /cpaas/registry -o SOURCE)" = /dev/vdb && test "$(df -Pm /cpaas/registry | tail -1 | awk \'{print $4}\')" -gt 4096',host=c.registry)
-        else:
-            c.ssh('mountpoint -q /cpaas/minio && test "$(findmnt -n -M /cpaas/minio -o SOURCE)" = /dev/vdb')
         entry=guard.resolve([name],self.folder/('java-'+name+'.json'),self.inv)[name]
         if entry['archive']!=archive:
             raise ValueError('清单冲突 '+name)
@@ -60,11 +58,11 @@ tool=/var/tmp/acp-violet-{c.run}
 ( flock -x 9; if ! test -x "$tool"; then curl -fsSL --retry 2 {violet} -o "$tool.part"; chmod 700 "$tool.part"; mv "$tool.part" "$tool"; fi ) 9>"$tool.lock"
 ln -s "$tool" violet
 curl -fsSL --retry 2 {url} -o {archive}
-./violet show --all {archive}""",host=host)
-                if 'linux/amd64' not in info or ('Version: '+version.lstrip('v')) not in info.replace('Version: v','Version: '):
+{("./violet show --all " + archive) if c.version.startswith('4.5.') else ""}""",host=host)
+                if c.version.startswith('4.5.') and ('linux/amd64' not in info or ('Version: '+version.lstrip('v')) not in info.replace('Version: v','Version: ')):
                     raise ValueError('Violet 版本或架构不符 '+name)
                 with slot(self.folder,name,limit=2):
-                    if c.version=='4.5.1':
+                    if c.version.startswith('4.5.'):
                         auth=c.auth
                     else:
                         reg=json.loads(c.ssh('kubectl -n cpaas-system get secret registry-admin -o json'))['data']

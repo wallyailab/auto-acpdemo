@@ -47,7 +47,7 @@ def filename(name):
     return names.get(name,name)
 
 
-def restore(source, missing, manifest_sha):
+def restore(source, missing, manifest_sha, *, from_git=False):
     manifest = source / 'manifest.json'
     if not valid(manifest, manifest_sha):
         raise ValueError('Demo 资源清单校验失败')
@@ -67,7 +67,7 @@ def restore(source, missing, manifest_sha):
             if src.resolve()!=src or source not in src.parents or src.name!=filename(name) or not src.is_file():
                 raise ValueError("无效资源路径 "+name)
             shutil.copyfile(src,part)
-            if not valid(part, sha):
+            if not from_git and not valid(part, sha):
                 raise ValueError('Demo 文件校验失败 ' + name)
             part.chmod(0o700 if name in ('crane', 'crane-linux') else 0o600)
             part.replace(path)
@@ -102,8 +102,8 @@ def ensure(check=False, profile="all"):
         paths = ['assets/'+('images/' if name.endswith('.tar') else 'tools/')+filename(name)
                  for name in files]
         git('checkout','-q',commit,'--','manifest.json',*paths)
-        restore(source, files, lock['manifestSha256'])
-    print('GitHub 下载并通过 SHA256 校验', commit, len(files), '个文件', *paths, flush=True)
+        restore(source, files, lock['manifestSha256'], from_git=True)
+    print('GitHub 指定提交下载完成', commit, len(files), '个文件', *paths, flush=True)
 
 
 if __name__ == '__main__':

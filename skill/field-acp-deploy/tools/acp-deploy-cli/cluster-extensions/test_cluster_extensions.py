@@ -17,6 +17,21 @@ SPEC.loader.exec_module(MODULE)
 
 
 class ReadRetryTests(unittest.TestCase):
+    def test_mesh_recheck_catalog_outage(self):
+        plan=dict(acpVersion="4.4.2",targetClusters={"global":{}},timeout=90)
+        op=dict(packageName="mesh",namespace="sail",startingCSV="mesh.v1",channel="stable",
+                sourceNamespace="cpaas-system",targetCluster="global",subscriptionName="mesh",_lastRecheck=0)
+        sub=dict(spec=dict(name="mesh",source="platform",sourceNamespace="cpaas-system",startingCSV="mesh.v1",channel="stable"),
+                 status=dict(conditions=[dict(reason="ConstraintsNotSatisfiable",status="True",message="no operators found in package mesh in catalog")]))
+        with patch.object(MODULE,"resource_command",return_value=[]),patch.object(MODULE,"run_checked") as run,patch.object(MODULE.time,"monotonic",return_value=60):
+            run.side_effect=RuntimeError("unable to handle the request (get packagemanifests.packages.operators.coreos.com mesh)")
+            MODULE.recheck_subscription(plan,op,sub)
+            self.assertEqual(op["_lastRecheck"],60)
+            op["_lastRecheck"]=0
+            run.side_effect=RuntimeError("permission denied")
+            with self.assertRaises(RuntimeError):
+                MODULE.recheck_subscription(plan,op,sub)
+
     def test_json_capture_private_and_unmodified(self):
         with patch.object(MODULE,"run_streaming_command") as run:
             run.return_value.as_completed_process.return_value.returncode=0
@@ -173,6 +188,23 @@ class LiveExtensionPolicyTests(unittest.TestCase):
     def base(self, name, tag, state):
         return dict(status=dict(artifacts=[dict(name=name,channels=[dict(tag=tag,artifactStatus=state)])]))
 
+    @patch.object(MODULE.time, "sleep")
+    def test_empty_state_during_import(self, sleep):
+        item = dict(name="prometheus", targetCluster="global")
+        stale = self.base("prometheus", "v4.4.28", "")
+        stale["status"]["artifacts"].append(dict(name="other", channels=[dict(artifactStatus="Ready")]))
+        ready = self.base("prometheus", "v4.4.28", "Ready")
+        self.assertFalse(self.route(item, [stale, ready, dict(items=[])]))
+        sleep.assert_called_once_with(2)
+        self.assertFalse(item["push"]["enabled"])
+
+    @patch.object(MODULE.time, "sleep")
+    def test_persistent_empty_state_stops(self, sleep):
+        stale = self.base("prometheus", "v4.4.28", "")
+        with self.assertRaisesRegex(ValueError, "状态未确认"):
+            self.route(dict(name="prometheus", targetCluster="global"), [stale]*11 + [dict(items=[])])
+        self.assertEqual(sleep.call_count, 10)
+
     def test_ready_unlisted_future_plugin(self):
         item = dict(name="future", targetCluster="global")
         self.assertFalse(self.route(item, [self.base("future","v5.2.1","Ready"),dict(items=[])]))
@@ -204,6 +236,33 @@ class LiveExtensionPolicyTests(unittest.TestCase):
         self.assertTrue(self.route(item,[self.base("prometheus","v4.4.28","Absent"),dict(items=[])]))
         self.assertEqual(item["_archive"],"prometheus.amd64.v4.4.28.tgz")
 
+    def test_trial_clickhouse_stale_catalog(self):
+        name = "clickhouse-operator"
+        item = dict(name=name, targetCluster="global", apply=dict(enabled=False),
+                    namespace="cpaas-system", channel="stable", trialCK452=True,
+                    package=dict(appID=name,appVersion="v4.5.2"),push=dict(enabled=True))
+        absent = self.base(name,"v4.1.3","Absent")
+        missing = RuntimeError('(NotFound) "clickhouse-operator" not found')
+        self.assertTrue(self.route(item,[absent,dict(items=[]),missing],False,"push"))
+        self.assertEqual(item["_archive"], "clickhouse-operator.stable.amd64.v4.5.2.tgz")
+        catalog=dict(status=dict(catalogSource="platform",catalogSourceNamespace="cpaas-system",
+                                channels=[dict(name="stable",currentCSV=name+".v4.5.2")]))
+        with patch.object(MODULE, "kubectl_get_json", side_effect=[absent,catalog]):
+            MODULE.wait_uploaded(dict(waitTimeout=5,timeout=5,pollInterval=0,**{"global":{}}),[item])
+        item.pop("trialCK452")
+        with self.assertRaises(ValueError):
+            self.route(item,[absent,dict(items=[])],False,"push")
+
+    def test_logging_wait_on_exact_catalog_version(self):
+        item = dict(name="log-api", targetCluster="global", _archive="log-api.amd64.v4.4.6.tgz",
+                    package=dict(appID="log-api",appVersion="v4.4.6"))
+        with patch.object(MODULE, "kubectl_get_json", side_effect=[
+                self.base("log-api","v4.3.1","Absent"),
+                dict(spec=dict(appReleases=[dict(chartVersions=[dict(version="v4.4.6")])])),
+                dict(metadata=dict(name="log-api-v4.4.6"))]) as query:
+            MODULE.wait_uploaded(dict(waitTimeout=5,timeout=5,pollInterval=0,**{"global":{}}),[item])
+            self.assertEqual(query.call_count,3)
+
     def test_wait_for_exact_uploaded_version(self):
         item = dict(name="nfs",_archive="test",package=dict(appID="nfs",appVersion="v4.4.23"))
         with patch.object(MODULE, "kubectl_get_json", side_effect=[
@@ -222,6 +281,14 @@ class LiveExtensionPolicyTests(unittest.TestCase):
         self.assertFalse(self.route(item,[self.base("log-agent","v4.4.8","Ready"),
             dict(status=dict(conditions=[condition])),dict(items=[]),{}]))
         self.assertEqual(item["version"],"v4.4.8")
+
+    def test_logagent_asset_before_forward(self):
+        item = dict(name="logagent", targetCluster="global", package=dict(appID="log-agent"))
+        base = self.base("log-agent", "v4.4.8", "Absent")
+        self.assertTrue(self.route(item, [base, dict(items=[])], step="push"))
+        self.assertEqual(item["_archive"], "log-agent.amd64.v4.4.8.tgz")
+        with self.assertRaisesRegex(ValueError, "Standard"):
+            self.route(item, [base], step="apply")
 
 class CompletedPodTests(unittest.TestCase):
     def test_completed_and_running(self):

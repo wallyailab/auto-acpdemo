@@ -4,8 +4,8 @@
   "commit": "8c75c84320d55e131d50ab71eb98d7a72775f1bf",
   "manifestSha256": "143e54df219bdbab386b603cd5d7e03a2e2639268931a7d1bc7621af481e42b1",
   "config": {
-    "skill/field-acp-deploy/tools/acp-deploy-cli/demo-kit/image_prep.py": "0c18b3162799e52f292f4ca4fdccf98c51ac5134a825fb8c6f2a6d553794f260",
-    "skill/field-acp-deploy/tools/acp-deploy-cli/demo-kit/demo_resources.py": "fe1ecce13e8d24c6ddbf9c878b661bad0403af77a076ae463161d95349edcaf0",
+    "skill/field-acp-deploy/tools/acp-deploy-cli/demo-kit/image_prep.py": "744f058a48c7f07a44b398daeddf66b1eec6e31ef948193bd5b3956c56a193d0",
+    "skill/field-acp-deploy/tools/acp-deploy-cli/demo-kit/demo_resources.py": "bacb70540bfa03042d2e8d81f4647cc6ae064647a24a9054dba147c4eade12b1",
     "skill/field-acp-deploy/tools/acp-deploy-cli/demo-kit/offline-lock.json": "2b1b505404bfeccef007ad2a460601cfd2f0c69067f1aefb57aa29d6040c9c5f"
   }
 }

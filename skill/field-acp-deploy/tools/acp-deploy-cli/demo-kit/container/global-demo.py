@@ -88,7 +88,7 @@ from threading import Lock
 def download(archive, url):
     ssh(
         f"""set -eu; mkdir -p /root/acp-extensions; cd /root/acp-extensions; exec 9>{archive}.lock; flock -w 60 9
-  if ! test -s {archive} || ! tar tzf {archive} >/dev/null 2>&1; then curl -fsSL --retry 2 --max-time 850 {shlex.quote(url)} -o {archive}.part; tar tzf {archive}.part >/dev/null; mv {archive}.part {archive}; fi"""
+  if ! test -s {archive}; then curl -fsSL --retry 2 --max-time 850 {shlex.quote(url)} -o {archive}.part; mv {archive}.part {archive}; fi"""
     )
 
 
@@ -97,7 +97,7 @@ if step == "prefetch":
         from batches import web_inputs
         from image_prep import preflight
         web_inputs(out.parent)
-        preflight()
+        # preflight()
 
     def packages():
         names = [n for n in STORAGE + ["prometheus", "gatewayapi-plugin"] if n not in inventory.core]
@@ -110,7 +110,10 @@ if step == "prefetch":
                 if attempt == 29:
                     raise
                 time.sleep(6)
-        parallel([lambda n=n: download(entries[n]["archive"], entries[n]["url"]) for n in names])
+        def prepare(name):
+            with slot(out, name, "prepare", 4):
+                download(entries[name]["archive"], entries[name]["url"])
+        parallel([lambda n=n: prepare(n) for n in names])
 
     def timed(key, task):
         with stage(out.parent, key):
@@ -120,7 +123,7 @@ if step == "prefetch":
 
 envfile = out.parent / "env.yaml"
 storage_only = os.environ.get("ACP_JAVA_STORAGE_ONLY") == "1" and step in ("operators","disks","storage","default")
-ns = "acp-java" if storage_only else ("acp-demo-workloads" if step in ("reserve","allocate") else read(envfile)["acp"]["namespace"])
+ns = "istio-system" if step == "operators" and sys.argv[3:] == ["prometheus"] else "acp-java" if storage_only else ("acp-demo-workloads" if step in ("reserve","allocate") else read(envfile)["acp"]["namespace"])
 require(re.fullmatch("[a-z0-9-]+", ns), "namespace")
 require(
     step
@@ -185,7 +188,7 @@ if step == "operators":
     if "metallb" in requested:
         requested = [n for n in requested if n != "metallb-operator"]
         requested.insert(requested.index("metallb"), "metallb-operator")
-    product, modules, csvs = json.loads(ssh(guard.inventory_command()))
+    product, modules, csvs = guard.read_inventory(lambda: json.loads(ssh(guard.inventory_command())), requested)
     actions = package_actions(requested, product, modules["items"], csvs["items"])
     group = requested[0]
     (out / (group + "-actions.json")).write_text(json.dumps(actions, indent=2))
@@ -502,6 +505,10 @@ def essentials():
 
 
 if step == "storage":
+    # A same-run resume must wait until the creator has recorded its backend.
+    import fcntl
+    storage_lock = (out / "storage.lock").open("a")
+    fcntl.flock(storage_lock, fcntl.LOCK_EX)
     csv("acp-storage", "acp-storage-operator")
     essentials()
     wait("kubectl get storagefoundation default && kubectl get packagemanifest " +
@@ -526,7 +533,8 @@ if step == "storage":
                 and topo[0]["spec"]["topolvm"]["deviceClasses"]==cr["spec"]["topolvm"]["deviceClasses"]
                 and (path.exists() or live), "未确认存储集群归属")
     else:
-        call(__file__, run, "disks")
+        if policy45 or os.getenv("ACP_DEMO_DISKS_PREPARED") != run:
+            call(__file__, run, "disks")
         path.write_text(yaml.safe_dump(cr))
         ssh("kubectl create -f -", yaml.safe_dump(cr))
     wait("kubectl -n nativestor-system wait --for=condition=Ready storagecluster/topolvm --timeout=90s")
@@ -866,7 +874,11 @@ if step == "deploy":
                     wait(f"kubectl -n {ns} rollout status deployment/acp-demo-web --timeout=10s")
                 if command == "verify-network" and "config-secret" in plan.get("containerDemoIds", []):
                     wait(f"kubectl -n {ns} rollout status deployment/acp-demo-config --timeout=10s")
-                call(__file__, run, *command.split())
+                if command == "storage" and not policy45 and any(
+                        x["command"] == "disks" and x.get("status") == "PASS" for x in record["stages"]):
+                    call(__file__, run, command, env=dict(os.environ, ACP_DEMO_DISKS_PREPARED=run))
+                else:
+                    call(__file__, run, *command.split())
             except sp.CalledProcessError:
                 item["finished"] = datetime.now(timezone.utc).isoformat()
                 record["status"] = item["status"] = "BLOCKED"

@@ -141,8 +141,8 @@ def initialize_phases(spec: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return stages
 
 
-def validate_spec(spec: dict[str, Any], run_id: str) -> dict[str, Any]:
-    spec = resolve(spec)
+def validate_spec(spec: dict[str, Any], run_id: str, *, submitted=False) -> dict[str, Any]:
+    spec = resolve(spec, submitted=submitted)
     if spec.get("workflowKind") != "scenario-workflow":
         raise ValueError("场景 spec.workflowKind 必须是 scenario-workflow")
     acp_version = str(spec.get("acpVersion") or get_path(spec, "inputs.acpVersion", "")).strip()
@@ -657,6 +657,8 @@ def render_global_values(spec: dict[str, Any], job_dir: Path) -> Path:
                 or len(disks) != 1 or disks[0].get("sizeGiB") != 70):
             raise ValueError("4.4.x Demo 需要唯一管理节点和一块 70 GiB 仓库数据盘")
         set_path(values, "installerHost.demoMinioMasterID", str(installer["instanceID"]))
+        if spec.get("prepareMesh"):
+            set_path(values, "installerHost.demoMesh", True)
     cloud_ssh = (spec.get("cloudInstances") or {}).get("ssh") or {}
     if cloud_ssh.get("keyFile"):
         set_path(values, "ssh.keyFile", str(cloud_ssh["keyFile"]))
@@ -801,6 +803,20 @@ def execute_phase(
         raise
 
 
+def logging_command(run_id, action):
+    trial = ACP_DIR / "submissions" / run_id / "logging-ck452.trial"
+    extra = []
+    if trial.is_file():
+        if trial.is_symlink() or trial.read_text().strip() != run_id:
+            raise ValueError("日志试验标记与本任务不符")
+        extra = ["--trial-ck452"]
+    if action == "install":
+        return [sys.executable, "-u", str(ACP_DIR / "demo-kit/logging/quickstart.py"),
+                "install", "--run-id", run_id, "--job-access", "--yes", *extra]
+    return [sys.executable, "-u", str(ACP_DIR / "demo-kit/logging/packages.py"),
+            action, "--run-id", run_id, "--yes", *extra]
+
+
 def execute(
     spec: dict[str, Any],
     job_dir: Path,
@@ -832,29 +848,70 @@ def execute(
                    "deploy", "--run-id", spec["runId"], "--yes"]
         selected = spec.get("demoModules", ["container"])
         combined = "devops" in selected
-        java_only = selected == ["devops"]
+        mesh = "servicemesh" in selected
+        mesh_only = selected == ["servicemesh"]
+        java_only = combined and "container" not in selected
         if combined:
             command = [sys.executable, "-u", str(ACP_DIR / "demo-kit/devops/demo.py"), "deploy", spec["runId"]]
         if java_only:
             command.append("--devops-only")
         acceptance = folder / ("java-acceptance.json" if java_only else "acceptance.json")
         previous = acceptance.stat().st_mtime_ns if acceptance.exists() else None
-        if run_command(command, cwd=ACP_DIR, log_path=folder / "demo-worker.log"):
+        from concurrent.futures import ThreadPoolExecutor
+        hold_logs = spec.get("loggingDeploy") is True and (folder / "logging-install.hold").exists()
+        install_logs = spec.get("loggingDeploy") is True and not hold_logs
+        log_path = folder / ("logging-worker.log" if install_logs else "logging-packages.log")
+        receipt = folder / "logging-acceptance.json"
+        prior = receipt.stat().st_mtime_ns if receipt.exists() else None
+        mesh_receipt = folder / "mesh-acceptance.json"
+        previous_mesh = mesh_receipt.stat().st_mtime_ns if mesh_receipt.exists() else None
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            if mesh:
+                task = pool.submit(run_command, [sys.executable, "-u", str(ACP_DIR / "demo-kit/servicemesh/demo.py"),
+                                   "deploy", spec["runId"]], cwd=ACP_DIR, log_path=folder / "mesh-worker.log")
+            logs = None
+            if install_logs or spec.get("loggingPackages") is True:
+                # Start the whole logging branch alongside the demo, without a storage or metrics gate.
+                logs = pool.submit(run_command, logging_command(spec["runId"], "install" if install_logs else "push"),
+                                   cwd=ACP_DIR, log_path=log_path)
+            code = 0 if mesh_only else run_command(command, cwd=ACP_DIR, log_path=folder / "demo-worker.log")
+        if mesh:
+            record = load_json(mesh_receipt, {}) or {}
+            if (task.result() or record.get("run") != spec["runId"] or record.get("status") != "PASS"
+                    or record.get("namespace") != "acp-mesh" or mesh_receipt.stat().st_mtime_ns == previous_mesh):
+                raise RuntimeError("Mesh 未通过本轮验收，查看 mesh-worker.log")
+        if code:
             raise RuntimeError("Demo 部署或验收失败，查看 demo-worker.log")
+        if logs and logs.result():
+            raise RuntimeError("日志分支失败，查看 " + log_path.name)
+        if hold_logs:
+            raise RuntimeError("日志包已准备，按本任务要求暂停在日志实例安装前，整单未验收")
+        if install_logs:
+            check = load_json(receipt, {}) or {}
+            if (check.get("run") != spec["runId"] or check.get("status") != "PASS"
+                    or not receipt.exists() or receipt.stat().st_mtime_ns == prior):
+                raise RuntimeError("缺少本轮日志组件验收记录")
+        if mesh_only:
+            return {"acceptance": "PASS", "servicemesh": "PASS"}
         if not acceptance.exists() or acceptance.stat().st_mtime_ns == previous:
             raise RuntimeError("Demo 未生成新的验收记录")
         result = load_json(acceptance, {}) or {}
         if result.get("run") != spec["runId"] or result.get("status") != "PASS":
             raise RuntimeError("未取得本次 Demo 的 PASS 验收记录")
+        output = {"acceptance": "PASS"}
+        if mesh:
+            output["servicemesh"] = "PASS"
+        if install_logs:
+            output["logging"] = "PASS"
         if combined:
             report = load_json(folder / "module-status.json", {})
             if report.get("run") != spec["runId"] or report.get("status") != "PASS":
                 raise RuntimeError("组合部署未通过")
-            output = {"acceptance":"PASS","javaURL":report["steps"]["devops.delivery"]["url"]}
+            output["javaURL"] = report["steps"]["devops.delivery"]["url"]
             if not java_only:
                 output["url"]=result["url"]
             return output
-        return {"acceptance": "PASS", "url": result["url"]}
+        return dict(output, url=result["url"])
     try:
         execute_phase(spec, state, job_dir, "deploy-demo", deploy_demo,
                       run_from=start_stage, resume=resume)
@@ -1029,7 +1086,8 @@ def execute_platform(spec, job_dir, *, start_stage, resume, retry_metadata, demo
     if previous_workload_values:
         runtime_files["workload"] = resolve_path(str(previous_workload_values))
     def render_global() -> dict[str, Any]:
-        runtime_files["global"] = render_global_values(spec, job_dir)
+        runtime_files["global"] = render_global_values(dict(spec, prepareMesh=demo and
+            "servicemesh" in spec.get("demoModules", [])), job_dir)
         return {"valuesFile": str(runtime_files["global"])}
     execute_phase(spec, state, job_dir, "render-global-values", render_global, run_from=start_stage, resume=resume)
 
@@ -1062,18 +1120,26 @@ def execute_platform(spec, job_dir, *, start_stage, resume, retry_metadata, demo
                 else:
                     deploy.append("--resume")
         from concurrent.futures import ThreadPoolExecutor
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            warm = pool.submit(demo_step, "prefetch") if container_demo else None
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            warm = {}
+            if container_demo:
+                warm["container"] = pool.submit(demo_step, "prefetch")
+            if demo and spec.get("loggingPackages") is True:
+                warm["logging"] = pool.submit(run_command, logging_command(run_id, "prefetch"),
+                                              cwd=ACP_DIR, log_path=demo_dir / "logging-packages.log",
+                                              cancel=stop_prefetch)
             try:
                 if run_command(deploy, cwd=ACP_DIR, log_path=log_path) != 0:
                     raise RuntimeError("Global 部署失败")
                 if warm:
                     from concurrent.futures import wait
-                    wait([warm],timeout=10)
+                    wait(warm.values(), timeout=10)
             finally:
                 stop_prefetch.set()
-            if warm and (warm.exception() or warm.result()):
-                append_event(job_dir, {"type": "demo_prefetch_failed", "retry": "quick_demo deploy"})
+            for branch, future in warm.items():
+                if future.exception() or future.result():
+                    append_event(job_dir, {"type": "demo_prefetch_failed", "branch": branch,
+                                           "retry": "logging push" if branch == "logging" else "quick_demo deploy"})
         return {"valuesFile": str(global_values)}
 
     execute_phase(spec, state, job_dir, "deploy-global", deploy_global, run_from=start_stage, resume=resume)
@@ -1128,7 +1194,7 @@ def main() -> int:
         spec_path = job_dir / "resolved-spec.yaml"
         if not spec_path.is_file():
             spec_path = job_dir / "spec.yaml"
-        spec = validate_spec(load_yaml(spec_path), args.run_id)
+        spec = validate_spec(load_yaml(spec_path), args.run_id, submitted=True)
         from acp_deploy_common.series_plan import preflight
         check_quota(spec)
         checked = preflight(spec.get("acpVersion") or spec["inputs"]["acpVersion"])

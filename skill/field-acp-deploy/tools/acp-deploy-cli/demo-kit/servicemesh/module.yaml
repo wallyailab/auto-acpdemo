@@ -1,10 +1,12 @@
 key: servicemesh
 name: Service Mesh
-status: planned
+status: available
 demos:
 - key: mesh-traffic
   name: 网格流量治理
   dependencies:
   - container-platform
   execution:
-    status: planned
+    status: implemented
+    workflow: servicemesh
+    checks: [mesh-sidecar, mesh-routing, kiali-console, mesh-traffic-metrics]

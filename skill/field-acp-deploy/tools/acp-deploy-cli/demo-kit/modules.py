@@ -8,7 +8,6 @@ import sys
 
 import yaml
 
-from devops.workflow import graph
 from scheduler import validate
 
 KIT = Path(__file__).resolve().parent
@@ -33,22 +32,36 @@ def plan(requested, version):
     if unknown:
         raise ValueError("未知模块 " + ", ".join(sorted(unknown)))
     reasons = [name + " 尚未提供部署实现" for name in selected
-               if specs[name]["status"] != "available" or name not in ("container", "devops")]
+               if specs[name]["status"] != "available" or name not in ("container", "devops", "servicemesh")]
+    if "servicemesh" in selected and version not in ("4.4.1", "4.4.2", "4.5.2"):
+        reasons.append("Mesh 仅支持 4.4.1、4.4.2 和 4.5.2")
     target = "quick-create-democluster"
-    if not (re.fullmatch(r"4\.4\.\d+", version) or version == "4.5.1") or ("devops" in selected and version not in ("4.4.1","4.4.2","4.5.1")):
+    if not (re.fullmatch(r"4\.4\.\d+", version) or version.startswith('4.5.')) or ("devops" in selected and version not in ("4.4.1","4.4.2","4.5.1", "4.5.2")):
         reasons.append("所选模块不支持该版本")
     result = dict(modules=selected, acpVersion=version, scenario=target, blockers=reasons)
     if not reasons:
+        sys.path.insert(0, str(CLI))
+        from acp_deploy_common.scenario_policy import default_logging
+        if default_logging(version, selected):
+            result["defaultDemoLogging"] = dict(prefetch=True, parallelWith="prometheus",
+                                                storage="local", mode="ck-single")
         if "devops" in selected:
-            sys.path.insert(0, str(CLI))
+            from devops.workflow import graph
             from acp_deploy_common.series_plan import preflight
             preflight(version, delivery=True)
             result["steps"] = graph("container" in selected,version)
             validate(result["steps"])
-        else:
+        elif "container" in selected:
             import package_guard
             package_guard.preflight(None, version)
             result["entry"] = "container/quick_demo.py"
+        if "servicemesh" in selected:
+            from servicemesh.packages import selection
+            result["servicemesh"] = dict(namespace="acp-mesh", packages=selection(version),
+                preinstall=["downloadInstaller", "bootstrapPackages"], parallelAfter="Global",
+                steps=[["multus", "kiali-operator", "monitoring"], "servicemesh-operator2", "IstioCNI", "Istio", ["mesh-traffic", "kiali"]], console="/clusters/global/kiali")
+            if selected == ["servicemesh"]:
+                result["entry"] = "servicemesh/demo.py"
     result["status"] = "BLOCKED" if reasons else "READY"
     return result
 
@@ -62,6 +75,15 @@ def dispatch(action, spec, run):
     if scenario != spec["scenario"] or platform["acpVersion"].removeprefix("v") != spec["acpVersion"]:
         raise ValueError("任务拓扑或版本与所选模块不匹配")
     state = json.loads((job/"job-state.json").read_text())
+    if "servicemesh" in spec["modules"]:
+        from concurrent.futures import ThreadPoolExecutor
+        if action == "deploy" and state["status"] != "success":
+            raise ValueError("请先完成目标平台验收")
+        other = [m for m in spec["modules"] if m != "servicemesh"]
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            mesh = pool.submit(subprocess.run, [sys.executable, KIT/"servicemesh/demo.py", action, run], cwd=CLI)
+            code = dispatch(action, dict(spec, modules=other), run) if other else 0
+            return mesh.result().returncode or code
     if "devops" in spec["modules"]:
         if action == "status":
             return subprocess.run([sys.executable,KIT/"devops/demo.py","status",run],cwd=CLI).returncode
@@ -84,7 +106,7 @@ def dispatch(action, spec, run):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["list","plan","deploy","status"])
-    parser.add_argument("--modules", default="container,devops")
+    parser.add_argument("--modules", default=None)
     parser.add_argument("--version", default="4.4.2")
     parser.add_argument("--run-id")
     parser.add_argument("--full-acceptance",action="store_true",help="额外触发 Webhook、CronJob 模板和 Hub 流水线")
@@ -94,7 +116,8 @@ def main():
         print(json.dumps({k:v["status"] for k,v in registry().items()}))
         return 0
     try:
-        spec = plan(args.modules, args.version)
+        default = "container,devops" + (",servicemesh" if args.version in ("4.4.1","4.4.2", "4.5.2") else "")
+        spec = plan(args.modules or default, args.version)
         if args.full_acceptance:
             if "devops" not in spec["modules"]:
                 raise ValueError("完整验收需要 DevOps")

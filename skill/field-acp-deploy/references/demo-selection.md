@@ -1,6 +1,6 @@
 # ACP Demo 选择清单
 
-只选想演示的功能，子项自动带上。默认选应用部署、服务暴露和 Java 发布看板。用户点名某一项时只选该项及其依赖，其余置 0。无需逐个确认 Kubernetes 资源。
+只选想演示的功能，子项自动带上。4.4.1 和 4.4.2 默认选应用部署、服务暴露、Java 发布看板和网格流量治理。4.5.1 请将网格流量治理置 0。用户点名某一项时只选该项及其依赖，其余置 0。无需逐个确认 Kubernetes 资源。
 
 | 选择 | 模块 | Demo | 自动包含 | 验收 |
 |---:|---|---|---|---|
@@ -9,8 +9,9 @@
 | 0 | 容器 | 安全与可观测性 | ServiceAccount、Role、RoleBinding、NetworkPolicy、日志、事件、指标 | 核对授权、网络策略与观测结果 |
 | 0 | 容器 | 发布与回滚 | Deployment 滚动更新、版本历史、回滚 | 演练后核对版本和服务恢复 |
 | 1 | DevOps | Java 发布看板 | GitLab、Nexus、Maven、SonarQube、Buildah、Harbor、Tekton、Connectors、Kubernetes、Webhook、定时触发、自定义 Hub 目录 | 质量门禁通过，镜像摘要与部署一致，页面提交号与 GitLab 一致 |
+| 1 | Service Mesh v2 | 网格流量治理 | Multus、Operator、IstioCNI、Istio、独立 acp-mesh | Sidecar 就绪，默认路由 v1，灰度请求 v2 |
 
-服务暴露会自动补选应用部署。容器的发布与回滚可单独演示。Service Mesh、AI 暂未提供可执行场景。
+服务暴露会自动补选应用部署。容器的发布与回滚可单独演示。[Service Mesh v2](../tools/acp-deploy-cli/demo-kit/servicemesh/README.md) 可单独运行。AI 暂未提供可执行场景。
 
 ## DevOps · Java 发布看板
 

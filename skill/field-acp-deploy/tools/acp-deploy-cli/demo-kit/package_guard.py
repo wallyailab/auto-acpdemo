@@ -4,6 +4,7 @@ from urllib.parse import urlsplit
 import json
 import re
 import sys
+import time
 
 KIT = Path(__file__).resolve().parent
 CLI = KIT.parent
@@ -42,7 +43,7 @@ def pinned(name, inventory=None):
     return versions([name], inventory)[name]
 
 
-def resolve(names, file, inventory=None):
+def resolve(names, file, inventory=None, *, open_listing=None):
     inventory = inventory or Inventory(DEFAULT_VERSION)
     if set(names) & set(inventory.core):
         raise ValueError("Core 组件不单独下载")
@@ -51,7 +52,7 @@ def resolve(names, file, inventory=None):
     for name in names:
         if name not in entries:
             archive = selected[name]
-            _, url = resolver.resolve_one(archive, BASE)
+            _, url = resolver.resolve_one(archive, BASE, **({"open_listing": open_listing} if open_listing else {}))
             entries[name] = dict(archive=archive, url=url)
         validate(name, entries[name]["archive"], entries[name]["url"], inventory)
     file.write_text(json.dumps(entries, indent=2))
@@ -118,6 +119,20 @@ def expected_version(name, inventory=None):
     return (inventory or Inventory(DEFAULT_VERSION)).select(name, name, [])[0]
 
 
+def read_inventory(read, names=None, retries=10):
+    """ProductBase may clear channel states briefly while Violet imports packages."""
+    for attempt in range(retries + 1):
+        snapshot = read()
+        # The compact remote command includes ModuleInfo and CSVs in the same snapshot.
+        base = snapshot[0] if isinstance(snapshot, list) else snapshot
+        states = [c.get("artifactStatus") for a in base.get("status", {}).get("artifacts", [])
+                  if names is None or a.get("name") in names for c in a.get("channels", [])]
+        pending = bool(states) and (not all(states) if names is not None else not any(states))
+        if not pending or attempt == retries:
+            return snapshot  # package_actions still rejects unresolved states.
+        time.sleep(2)
+
+
 def inventory_command():
     """Only send fields used by package_actions across the SSH link."""
     import shlex
@@ -142,8 +157,54 @@ print(json.dumps([
     return "python3 -c " + shlex.quote(script)
 
 
+LOGGING_APPS = {"clickhouse-operator": "clickhouse-operator", "log-api": "log-api", "logagent": "log-agent",
+                "strimzi-kafka-operator": "strimzi-kafka-operator",
+                "log-storage-operator": "log-storage-operator"}
+LOGGING_CHANNELS = {"clickhouse-operator": "stable", "strimzi-kafka-operator": "stable", "log-storage-operator": "alpha"}
+
+
+def logging_catalog(query, name, version):
+    """ProductBase can retain the original 4.3 tags even after a successful Violet push."""
+    operator = name in LOGGING_CHANNELS
+    args = (("packagemanifest", name, "-n", "cpaas-system") if operator else ("moduleplugin", name))
+    try:
+        obj = query(*args)
+    except RuntimeError as error:
+        if "(NotFound)" in str(error) and f'"{name}" not found' in str(error):
+            return "absent"
+        raise
+    if operator:
+        status = obj.get("status", {})
+        heads = [c.get("currentCSV") for c in status.get("channels", []) if c["name"] == LOGGING_CHANNELS[name]]
+        if (status.get("catalogSource") == "platform" and status.get("catalogSourceNamespace") == "cpaas-system"
+                and heads == [name + "." + version]):
+            return "ready"
+    else:
+        tags = {c.get("version") for r in obj.get("spec", {}).get("appReleases", [])
+                for c in r.get("chartVersions", [])}
+        if version in tags:
+            config = name + "-" + version
+            try:
+                item = query("moduleconfig", config)
+            except RuntimeError as error:
+                if "(NotFound)" not in str(error):
+                    raise
+            else:
+                if item.get("metadata", {}).get("name") == config:
+                    return "ready"
+    return "unconfirmed"
+
+
+def product_version(base):
+    spec = base.get("spec", {})
+    versions = {str(spec[k]).removeprefix("v") for k in ("version", "productVersion") if spec.get(k)}
+    if len(versions) != 1:
+        raise ValueError("ProductBase 缺少版本或版本字段冲突")
+    return versions.pop()
+
+
 def package_actions(names, productbase, moduleinfos, csvs, cluster="global", *,
-                    inventory=None, specs=None, selections=None):
+                    inventory=None, specs=None, selections=None, catalog_query=None):
     inventory = inventory or Inventory(DEFAULT_VERSION)
     artifacts = {a["name"]: a for a in productbase.get("status", {}).get("artifacts", [])}
     actions = {}
@@ -189,8 +250,30 @@ def package_actions(names, productbase, moduleinfos, csvs, cluster="global", *,
             actions[name] = "plugin-managed"
             continue
         matches = [c for c in channels if str(c.get("tag","")).lstrip("v") == version.lstrip("v")]
+        # ACP 4.4 publishes the same Sail CSV in stable and stable-2.2.
+        # Match the exact archive channel instead of using list order.
+        if (name in ("servicemesh-operator2", "kiali-operator") and inventory.version in ("4.4.1", "4.4.2", "4.5.2")
+                and len(matches) > 1 and archive.startswith(name + ".stable.amd64.")):
+            matches = [c for c in matches if c.get("channel") == "stable"]
+            if len(matches) != 1:
+                raise ValueError("Mesh 缺少唯一 stable 渠道")
         if not matches:
             matches = [c for c in channels if not c.get("tag") and (c.get("default") or len(channels) == 1)]
+        # A fresh Global can advertise only stale Absent tags or omit log storage.
+        # Require an exact release archive AND a live negative catalog lookup before upload.
+        if (not matches and catalog_query and cluster == "global" and LOGGING_APPS.get(name) == app
+                and (name != "clickhouse-operator" or (spec.get("trialCK452") and
+                     inventory.version in ("4.4.2", "4.5.1") and version == "v4.5.2"))
+                and inventory.version in ("4.4.1", "4.4.2", "4.5.1") and inventory.indexed and not core
+                and archive and archive == pinned(app, inventory) and spec.get("version") == version):
+            live = logging_catalog(catalog_query, name, version)
+            if live == "ready":
+                actions[name] = "ready"
+                continue
+            if live == "absent" and all(c.get("tag") and c.get("artifactStatus") == "Absent" for c in channels):
+                actions[name] = "upload"
+                continue
+            raise ValueError(name + " 目录版本不符或未就绪")
         # Only explicitly pinned, separately shipped packages can fill a stale catalog.
         if (not matches and spec.get("pinnedDevOps") and not core and inventory.indexed
                 and archive and archive == pinned(name, inventory)

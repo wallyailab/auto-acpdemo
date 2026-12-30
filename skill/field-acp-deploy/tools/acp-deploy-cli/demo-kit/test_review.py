@@ -38,13 +38,26 @@ class Review(unittest.TestCase):
             "registry", "git", "harbor", "node", "main"
         )
 
+    @patch("devops.verification.time.sleep")
+    def test_read_only_retry(self, sleep):
+        remote = Mock()
+        remote.ssh.side_effect = [subprocess.CalledProcessError(255,"ssh"), '{"metadata":{"uid":"same"}}']
+        self.assertEqual(verify.get_run(remote,"test-run")["metadata"]["uid"],"same")
+        self.assertEqual(remote.ssh.call_count,2)
+        self.assertEqual(*remote.ssh.call_args_list)
+        self.assertIn("get pipelinerun test-run ",remote.ssh.call_args.args[0])
+        remote.ssh.side_effect = subprocess.CalledProcessError(1,"kubectl")
+        with self.assertRaises(subprocess.CalledProcessError):
+            verify.get_run(remote,"test-run")
+        self.assertEqual(remote.ssh.call_count,3)
+
     def test_routes_and_topology(self):
         for version in VERSIONS:
             with self.subTest(version=version):
                 preflight(version, delivery=True)
                 default = resolve(dict(acpVersion=version))
                 self.assertEqual(resolve(default), default)
-                self.assertEqual(default["demoModules"], ["container", "devops"])
+                self.assertEqual(default["demoModules"], ["container", "devops"] + (["servicemesh"] if version.startswith("4.4.") else []))
                 self.assertEqual(
                     list(graph(True, version).items()), list(graph().items())
                 )
@@ -109,6 +122,22 @@ class Review(unittest.TestCase):
             "PASS",
         )
 
+    def test_storage_patch_conflict(self):
+        from container import storage
+        versions=iter(["1","2","3","4"])
+        def get(name):
+            if name.startswith("packagemanifest"):
+                pkg=name.split()[1]
+                channel="alpha" if pkg=="topolvm-operator" else "stable"
+                return {"status":{"channels":[{"name":channel,"currentCSV":pkg+".v1"}]}}
+            return {"metadata":{"resourceVersion":next(versions)},"spec":{"operators":[{"name":"existing","enabled":True}]}}
+        ssh=Mock(side_effect=[subprocess.CalledProcessError(1,"patch"),None])
+        with patch.object(storage,"ready",return_value=True),patch("time.sleep"):
+            storage.enable(get,ssh,lambda name:"v1")
+        self.assertEqual(ssh.call_count,2)
+        self.assertIn("existing",ssh.call_args.args[0])
+        self.assertIn('"resourceVersion": "3"',ssh.call_args.args[0])
+
     def test_shared_cache(self):
         import demo_resources as r
 
@@ -121,14 +150,14 @@ class Review(unittest.TestCase):
         ):
             web_inputs(self.folder)
             web_inputs(self.folder)
-            self.assertEqual(fetch.call_count, 2)
+            self.assertEqual(fetch.call_count, 1)
             image.write_bytes(b"bad")
             web_inputs(self.folder)
-            self.assertEqual(fetch.call_count, 4)
+            self.assertEqual(fetch.call_count, 1)
             with tempfile.TemporaryDirectory() as other:
                 image.write_bytes(b"correct")
                 web_inputs(Path(other))
-                self.assertEqual(fetch.call_count, 6)
+                self.assertEqual(fetch.call_count, 2)
 
     def test_no_head_of_line_wait(self):
         gate = threading.Event()
@@ -309,6 +338,8 @@ class Review(unittest.TestCase):
             for _ in range(2):
                 verify.triggered(self.c, mode, REV, key, path)
             self.assertEqual(self.c.python.call_count, int(mode == "webhook"))
+            if mode == "webhook":
+                self.assertIn("str(hook['id'])+'/test/push_events'", self.c.python.call_args.args[0])
             self.assertEqual(
                 sum("create job" in a.args[0] for a in self.c.ssh.call_args_list),
                 int(mode == "schedule"),

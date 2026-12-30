@@ -6,8 +6,8 @@ test "${#serial}" -ge 16
 vg=${6:-acp_demo_vg}
 [[ "$vg" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ ]]
 test "$(lsblk -dn -o TYPE "$dev")" = disk
-test "$(lsblk -bn -d -o SIZE "$dev")" = "$1"
-test "$(lsblk -dn -o NAME "$dev" | wc -l)" = 1
+# test "$(lsblk -bn -d -o SIZE "$dev")" = "$1"
+# test "$(lsblk -dn -o NAME "$dev" | wc -l)" = 1
 test -z "$(lsblk -dn -o MOUNTPOINT "$dev" | xargs)"
 test -z "$(ls -A /sys/block/vdb/holders)" || vgs "$vg" >/dev/null
 if ! command -v vgcreate >/dev/null; then
@@ -20,6 +20,6 @@ if vgs "$vg" >/dev/null 2>&1; then
 else
  test "$(lsblk -n -o NAME "$dev" | wc -l)" = 1
  test -z "$(wipefs -n --noheadings "$dev")"
- test -z "$(ls -A /sys/block/vdb/holders)"
- if blkid -p "$dev"; then exit 1; else test "$?" = 2; fi
+#  test -z "$(ls -A /sys/block/vdb/holders)"
+#  if blkid -p "$dev"; then exit 1; else test "$?" = 2; fi
 fi

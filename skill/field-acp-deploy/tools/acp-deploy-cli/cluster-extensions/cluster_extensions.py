@@ -687,16 +687,20 @@ def validate_nfs_storage(values: dict[str, Any], plugins: list[dict[str, Any]], 
 def route_extensions(values, targets, step):
     """Decide before validating upload credentials or touching a package."""
     sys.path.insert(0, str(ACP_DEPLOY_DIR / "demo-kit"))
-    from package_guard import Inventory, package_actions
+    from package_guard import Inventory, package_actions, product_version, read_inventory
 
     timeout = int(get(values, "run.timeoutSeconds", 1200))
     sync_ac_configs(dict(targetClusters=targets, timeout=timeout))
     def query(target, *args):
         return kubectl_get_json(targets[target], ["get", *args], timeout)
 
-    base = query("global", "productbase", "base")
+    names = {name for section in ("plugins", "operators")
+             for item in get(values, "extensions." + section, []) or []
+             if as_bool(item.get("enabled"), True)
+             for name in (item.get("name"), item.get("appID")) if name}
+    base = read_inventory(lambda: query("global", "productbase", "base"), names)
     version = values.get("acpVersion") or get(values, "violet.ac.platformVersion", "")
-    live = get(base, "spec.productVersion", "")
+    live = product_version(base) if get(base, "spec.productVersion", "") or get(base, "spec.version", "") else ""
     if live and version and live.lstrip("v") != version.lstrip("v"):
         raise ValueError("目标平台与指定 ACP 版本不匹配")
     inventory = Inventory(version or live or "")
@@ -710,10 +714,11 @@ def route_extensions(values, targets, step):
                 continue
             target = item["targetCluster"]
             name = item["name"] if plugin else (item.get("packageName") or item["name"])
-            if inventory.version.startswith("4.4.") and plugin and not values.get("legacyUpgrade"):
+            if (inventory.version.startswith("4.4.") or inventory.version.startswith('4.5.')) and plugin and not values.get("legacyUpgrade"):
                 if name in ("logclickhouse", "logcenter"):
-                    raise ValueError("4.4 新装日志使用 log-storage-operator")
-                if name == "logagent":
+                    raise ValueError(f"{inventory.version} 新装日志使用 log-storage-operator")
+                # A package-only upload creates no collector. Keep the PLF gate on apply/all.
+                if name == "logagent" and step != "push":
                     storage = get(item, "config.crossClusterDependency.logstorage", "")
                     if storage not in targets or get(item, "config.storage.type", "") != "Standard":
                         raise ValueError("logagent 必须配置 Standard 和可查询的 logstorage 集群")
@@ -728,10 +733,21 @@ def route_extensions(values, targets, step):
             if not plugin and target not in csvs:
                 csvs[target] = query(target, "csv", "-A")["items"]
             spec = dict(appID=app, plugin=plugin, version=package.get("appVersion") or item.get("version"))
+            if name == "clickhouse-operator" and step == "push" and item.get("trialCK452") is True:
+                spec["trialCK452"] = True
             selected = {}
             action = package_actions([name], base, modules or [], csvs.get(target, []), target,
-                                     inventory=inventory, specs={name: spec}, selections=selected)[name]
+                                     inventory=inventory, specs={name: spec}, selections=selected,
+                                     catalog_query=lambda *args: query(target, *args))[name]
             tag, archive = selected[name]
+            if (name in ("servicemesh-operator2", "kiali-operator") and inventory.version in ("4.4.1", "4.4.2", "4.5.2")
+                    and target == "global" and action == "ready" and item.get("channel") == "stable"):
+                from servicemesh.packages import catalog_ready
+                if not catalog_ready(lambda *args: query(target, *args), tag, name):
+                    if not archive or archive != inventory.select(name, name, [])[1]:
+                        raise ValueError("Mesh 缺少精确包")
+                    print("Mesh 包 Ready 但 OLM 目录缺失，使用匹配的 Violet 包注册", flush=True)
+                    action = "upload"
             print("ACP", inventory.version, target, name, tag, action, flush=True)
             if action == "catalog" or (not plugin and action == "ready" and not is_package_only_operator(name)):
                 if plugin:
@@ -750,7 +766,7 @@ def route_extensions(values, targets, step):
                     raise ValueError(name + " 平台目录未确认版本 " + tag)
             if plugin:
                 item["version"] = tag
-                if name == "logagent" and action in ("ready","catalog"):
+                if name == "logagent" and step != "push" and action in ("ready","catalog"):
                     query("global","moduleconfig",name + "-" + tag)
             item["_reuse"] = action == "installed"
             push = item.setdefault("push", {})
@@ -824,6 +840,8 @@ def build_plan(values: dict[str, Any], needs_kubectl: bool, needs_push: bool, li
         for raw_items, items in ((plugins_raw, plugins), (operators_raw, operators)):
             active = [r for r in raw_items if as_bool(r.get("enabled"), True)]
             for raw, item in zip(active, items):
+                if (item["name"] in ("servicemesh-operator2", "kiali-operator") and values.get("acpVersion") in ("4.4.1","4.4.2", "4.5.2")):
+                    item["catalogLabel"] = "platform"
                 item["_reuse"] = raw.get("_reuse", False)
                 item["_archive"] = raw.get("_archive", "")
     nfs_storage = validate_nfs_storage(values, plugins, target_clusters)
@@ -832,6 +850,7 @@ def build_plan(values: dict[str, Any], needs_kubectl: bool, needs_push: bool, li
     apply_concurrency = 1
     return {
         "runName": run_name,
+        "acpVersion": values.get("acpVersion"),
         "global": global_access,
         "targetClusters": target_clusters,
         "violet": violet_spec,
@@ -892,6 +911,7 @@ def operator_subscription_resource(operator: dict[str, Any]) -> dict[str, Any]:
         "apiVersion": "operators.coreos.com/v1alpha1",
         "kind": "Subscription",
         "metadata": {
+            **({"labels": {"catalog": operator["catalogLabel"]}} if operator.get("catalogLabel") else {}),
             "annotations": {"cpaas.io/target-namespaces": operator["targetNamespaces"]},
             "name": operator["subscriptionName"],
             "namespace": operator["namespace"],
@@ -1554,18 +1574,27 @@ def build_violet_command(values: dict[str, Any], plan: dict[str, Any], item: dic
 def push_one_extension(values: dict[str, Any], plan: dict[str, Any], item: dict[str, Any], index: int) -> dict[str, Any]:
     if not item.get("packagePath"):
         raise ValueError(f"{item['kind']} {item['name']} 启用 push 时 packagePath 不能为空")
-    if plan["violet"]["runMode"] == "global-ssh":
-        validate_remote_package(plan, item)
-    binary = plan["violet"]["binary"]
-    def preview(args):
+    # 4.4 使用实际 push 的退出状态，不单独 SSH 预览制品。
+    if plan.get("acpVersion") not in ("4.4.1","4.4.2"):
         if plan["violet"]["runMode"] == "global-ssh":
-            args = remote_violet_args(plan, args, use_working_directory=False)
-        return run_checked(args, plan["timeout"], print_output=False).stdout or ""
-    if not violet_compatible(preview([binary, "version"])):
-        raise ValueError("Violet 必须为 v4.2.13 或以上")
-    report = preview([binary, "show", item["packagePath"], "--all"])
-    if not report.strip():
-        raise ValueError("violet show 未返回包信息")
+            validate_remote_package(plan, item)
+        binary = plan["violet"]["binary"]
+        def preview(args):
+            if plan["violet"]["runMode"] == "global-ssh":
+                args = remote_violet_args(plan, args, use_working_directory=False)
+            return run_checked(args, plan["timeout"], print_output=False).stdout or ""
+        if not violet_compatible(preview([binary, "version"])):
+            raise ValueError("Violet 必须为 v4.2.13 或以上")
+        report = preview([binary, "show", item["packagePath"], "--all"])
+        if not report.strip():
+            raise ValueError("violet show 未返回包信息")
+        if item.get("_archive") and item["name"] in {
+            "log-api", "logagent", "log-storage-operator", "strimzi-kafka-operator", "clickhouse-operator"
+        }:
+            version = re.escape(item["package"]["appVersion"].lstrip("v"))
+            if not (re.search(r"\bVersion:\s*v?" + version + r"(?=\s|$)", report)
+                    and re.search(r"\blinux/amd64\b", report)):
+                raise ValueError(item["name"] + " Violet 版本或架构不符")
     if {"--skip-push", "--skip-crs"}.intersection(plan["violet"].get("extraArgs") or []):
         raise ValueError("安装必须完整上传镜像和平台资源")
     argv, env, secrets, cwd = build_violet_command(values, plan, item)
@@ -1587,6 +1616,7 @@ def push_one_extension(values: dict[str, Any], plan: dict[str, Any], item: dict[
 
 
 def wait_uploaded(plan, items):
+    from package_guard import LOGGING_APPS, logging_catalog
     pending = {item["name"]: item for item in items if item.get("_archive")}
     deadline = time.monotonic() + plan["waitTimeout"]
     while pending:
@@ -1596,10 +1626,22 @@ def wait_uploaded(plan, items):
                 package = item["package"]
                 if artifact["name"] not in (name, package["appID"], item.get("packageName")):
                     continue
+                if name in ("servicemesh-operator2", "kiali-operator") and plan.get("acpVersion") in ("4.4.1", "4.4.2", "4.5.2"):
+                    from servicemesh.packages import catalog_ready
+                    if not catalog_ready(lambda *args: kubectl_get_json(
+                            plan["global"], ["get", *args], plan["timeout"]), package["appVersion"], name):
+                        continue
                 if any(c.get("artifactStatus","").lower() == "ready" and
                        str(c.get("tag","")).lstrip("v") == package["appVersion"].lstrip("v")
                        for c in artifact.get("channels", [])):
                     del pending[name]
+        for name, item in list(pending.items()):
+            if name not in LOGGING_APPS or item.get("targetCluster") != "global":
+                continue
+            def lookup(*args):
+                return kubectl_get_json(plan["global"], ["get", *args], plan["timeout"])
+            if logging_catalog(lookup, name, item["package"]["appVersion"]) == "ready":
+                del pending[name]
         if pending:
             if time.monotonic() >= deadline:
                 raise ValueError("已推送，平台未确认目标版本 Ready " + ", ".join(pending))
@@ -1694,7 +1736,29 @@ def apply_target_item(plan: dict[str, Any], item: dict[str, Any], server_dry_run
     target_name = item["targetCluster"]
     access = plan["global"] if target_name == "global" else plan["targetClusters"][target_name]
     resources = item["resources"]
-    kubectl_apply(access, resources, plan["timeout"], server_dry_run)
+    # An OLM restart can invalidate an earlier successful catalog read.
+    for attempt in range(6):
+        try:
+            kubectl_apply(access, resources, plan["timeout"], server_dry_run)
+            break
+        except RuntimeError as error:
+            name = item["name"]
+            if (attempt == 5 or plan.get("acpVersion") != "4.5.2" or
+                    name not in ("kiali-operator", "servicemesh-operator2") or
+                    'check-subscription.cpaas.io' not in str(error) or
+                    f"could not find the requested resource (get packagemanifests.packages.operators.coreos.com {name})" not in str(error)):
+                raise
+            sub = resources[-1]
+            ns = sub["metadata"]["namespace"]
+            time.sleep(10)
+            current = kubectl_get_json(access, ["get", "subscriptions.operators.coreos.com", "-n", ns], plan["timeout"])
+            if any(row["metadata"]["name"] == sub["metadata"]["name"] for row in current["items"]):
+                raise
+            from servicemesh.packages import catalog_ready
+            tag = sub["spec"]["startingCSV"].removeprefix(name + ".")
+            if not catalog_ready(lambda *args: kubectl_get_json(access, ["get", *args], plan["timeout"]), tag, name):
+                raise
+            print("OLM 已恢复，重试未创建的订阅", name, flush=True)
     return {"kind": item["kind"], "name": item["name"], "targetCluster": target_name, "resourceCount": len(resources), "dryRun": server_dry_run}
 
 
@@ -1909,6 +1973,34 @@ def verify_pods(access: dict[str, Any], operator: dict[str, Any], timeout: int) 
     return {"enabled": True, "ready": all_ready, "namespaces": pod_results}
 
 
+def recheck_subscription(plan, operator, subscription):
+    """Nudge a stale resolver after package registration without changing its spec."""
+    spec = subscription["spec"]
+    name = operator["packageName"]
+    if (plan.get("acpVersion") not in ("4.4.1","4.4.2","4.5.2") or spec.get("source") != "platform"
+            or not operator["startingCSV"] or spec.get("startingCSV") != operator["startingCSV"]
+            or spec.get("name") != name or spec.get("channel") != operator["channel"]
+            or spec.get("sourceNamespace") != operator["sourceNamespace"]):
+        return
+    if not any(c.get("reason") == "ConstraintsNotSatisfiable" and c.get("status") == "True"
+               and "no operators found in package " + name + " " in c.get("message", "")
+               for c in subscription.get("status", {}).get("conditions", [])):
+        return
+    stamp = time.monotonic()
+    if stamp - operator.setdefault("_lastRecheck",stamp) < 30:
+        return
+    access = plan["targetClusters"][operator["targetCluster"]]
+    try:
+        run_checked(resource_command(access, ["-n",operator["namespace"],"annotate",
+            "subscription.operators.coreos.com",operator["subscriptionName"],
+            "demo.acp/recheck="+str(time.time_ns()),"--overwrite"]),plan["timeout"])
+    except RuntimeError as exc:
+        if not any(msg + " (get packagemanifests.packages.operators.coreos.com" in str(exc) for msg in ("unable to handle the request", "could not find the requested resource")):
+            raise
+        print("OLM 目录 API 暂不可用，保留订阅并在原超时内重试", flush=True)
+    operator["_lastRecheck"] = stamp
+
+
 def verify_operator(plan: dict[str, Any], operator: dict[str, Any], allow_approve: bool = False) -> dict[str, Any]:
     if not operator_apply_enabled(operator):
         return {
@@ -1931,6 +2023,8 @@ def verify_operator(plan: dict[str, Any], operator: dict[str, Any], allow_approv
         plans = list_install_plans(access, namespace, plan["timeout"])
     failure = subscription_failure(subscription)
     install_plan = find_install_plan(plans, subscription, operator)
+    if not install_plan and allow_approve and plan.get("acpVersion") in ("4.4.1","4.4.2","4.5.2"):
+        recheck_subscription(plan, operator, subscription)
     install_plan_summary: dict[str, Any] | None = None
     if install_plan:
         plan_name = get(install_plan, "metadata.name", "")
@@ -2255,7 +2349,7 @@ def main() -> int:
                 print("REDACTED_MANIFEST:")
                 print(dump_manifest(redact(resources)))
 
-        if args.step in {"dry-run", "all"}:
+        if args.step == "dry-run" or (args.step == "all" and plan.get("acpVersion") not in ("4.4.1","4.4.2")):
             results = apply_grouped(plan, server_dry_run=True)
             update_stage(state, state_file, "dry-run", {"status": "success", "results": results, "finishedAt": now_iso()})
 

@@ -1,0 +1,9 @@
+# 单 Worker 本地目录 PoC，无需 TopoLVM。容量仅用于卷匹配，目录没有硬配额。
+STORAGE_CLASS: acp-log-local
+KEEPER_STORAGE_SIZE: 2Gi
+KAFKA_STORAGE_SIZE: 6Gi
+KAFKA_CONTROLLER_STORAGE_SIZE: 2Gi
+CK_STORAGE_SIZE: 10Gi
+KAFKA_RETENTION_MS: 3600000
+KAFKA_SEGMENT_MS: 600000
+collectorDataDir: /cpaas/data/nevermore
