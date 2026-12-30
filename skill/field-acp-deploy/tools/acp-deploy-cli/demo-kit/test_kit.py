@@ -48,3 +48,20 @@ class TestJavaKit(unittest.TestCase):
                 self.assertTrue(node['params'])
                 self.assertEqual([p['name'] for p in node['params']],[p['name'] for p in task['spec']['params']])
                 self.assertEqual('volumes' in task['spec'],external and i==3)
+
+    def test_manual_run_template(self):
+        from devops.pipeline import resources, run_template
+        for external in (False, True):
+            _, pipeline, run = resources('reg','git','harbor','node','pinned',external)
+            run['metadata']['labels'] = {'demo.acp/source':'webhook'}
+            template = run_template(pipeline, run)
+            self.assertEqual(template['metadata']['labels']['triggertemplate.triggers.tekton.dev/usage'],'runtime-config')
+            self.assertEqual(template['metadata']['labels']['tekton.dev/pipeline'],'java-board')
+            sample, = template['spec']['resourcetemplates']
+            self.assertNotIn('labels',sample['metadata'])
+            self.assertEqual(sample['spec']['workspaces'],run['spec']['workspaces'])
+            self.assertEqual(sample['spec']['taskRunSpecs'],[
+                dict(pipelineTaskName=node['name'], **run['spec']['taskRunTemplate'])
+                for node in pipeline['spec']['tasks']])
+            self.assertEqual({p['name']:p['value'] for p in sample['spec']['params']}['git-revision'],'main')
+            self.assertEqual(run['spec']['params'][0]['value'],'pinned')

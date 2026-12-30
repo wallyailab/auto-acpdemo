@@ -130,3 +130,23 @@ kubectl -n "$NAMESPACE" rollout status "deploy/$DEPLOYMENT" --timeout="$TIMEOUT"
 
 def manifests(*args, **kwargs):
     return resources(*args, **kwargs)[1:]
+
+
+def run_template(pipeline, run):
+    """ACP Run Template for manual builds. Never inherit webhook labels or a pinned SHA."""
+    from copy import deepcopy
+    sample = deepcopy(run)
+    sample['metadata'] = dict(generateName=NAME+'-', namespace=NS)
+    sample['spec']['params'] = [dict(name=p['name'], value=p['default'])
+                                for p in pipeline['spec']['params']]
+    # ACP's Run dialog drops global taskRunTemplate when selecting a template.
+    defaults = sample['spec'].pop('taskRunTemplate')
+    sample['spec']['taskRunSpecs'] = [
+        dict(pipelineTaskName=node['name'], **deepcopy(defaults))
+        for node in pipeline['spec']['tasks']]
+    labels = {'tekton.dev/pipeline': NAME, LABEL: NAME,
+              'triggertemplate.triggers.tekton.dev/usage': 'runtime-config'}
+    annotations = {'tekton.dev/description': '从 main 构建并发布 Java 看板，复用五个连接器、Maven 缓存和 java-ci，每次创建独立源码卷。'}
+    return dict(apiVersion='triggers.tekton.dev/v1beta1', kind='TriggerTemplate',
+                metadata=dict(name=NAME+'-main', namespace=NS, labels=labels, annotations=annotations),
+                spec=dict(resourcetemplates=[sample]))

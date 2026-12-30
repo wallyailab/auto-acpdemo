@@ -21,7 +21,7 @@ sys.path.insert(0,str(CLI/'series/4.5'))
 from batches import transport
 from run_progress import read, write, begin_attempt, current, now
 from scheduler import execute
-from devops.pipeline import resources
+from devops.pipeline import resources, run_template
 from devops.workflow import graph, APPS, TOOLS
 from devops.extensions import Extensions
 from devops.catalog import catalog
@@ -243,7 +243,7 @@ kub('wait','--for=condition=Ready','connector/'+name,'--timeout=300s')
 
     def deliver(self):
         revision=self.python(remote_source()+"""
-git,registry_url,tasks,pipeline,run=json.load(sys.stdin)
+git,registry_url,tasks,pipeline,manual=json.load(sys.stdin)
 api=gitlab(git)
 project=api('GET','/projects/root%2Fjava-board')['id']
 if not kub('get','pvc','maven-cache','--ignore-not-found','-o','name'):
@@ -256,8 +256,11 @@ for task in tasks:
 for task in tasks:
     kub('apply','-f','-',obj=task)
 kub('apply','-f','-',obj=pipeline)
+# Preserve user edits when the same demo is resumed.
+if not kub('get','triggertemplates.triggers.tekton.dev',manual['metadata']['name'],'--ignore-not-found','-o','name'):
+    kub('create','-f','-',obj=manual)
 print(api('GET','/projects/'+str(project)+'/repository/branches/main')['commit']['id'])
-""",[self.git,self.registry,self.tasks,self.pipeline,self.runobj]).splitlines()[-1]
+""",[self.git,self.registry,self.tasks,self.pipeline,run_template(self.pipeline,self.runobj)]).splitlines()[-1]
         if not re.fullmatch('[a-f0-9]{40}',revision):
             raise ValueError('Git 提交号异常')
         from devops.verification import check, fingerprint

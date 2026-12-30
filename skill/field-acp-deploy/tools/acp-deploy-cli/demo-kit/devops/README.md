@@ -67,3 +67,9 @@ kubectl -n artifacthub-shim-system describe configmap java-catalog
 | kubectl | namespace、deployment、container、image、timeout |
 
 每次执行创建独立的 source PVC，五个任务在同一节点共享源码。Maven 单独使用 maven-cache。专用演示集群按手册关闭 Tekton coschedule，这个设置影响整个集群。清理旧 PipelineRun 时一并回收其源码卷。单独执行目录中的 TaskRun 示例前需按实际情况提供已有源码工作区、提交号和镜像摘要。
+
+## 手动运行模板 java-board-main
+
+打开 acp-java → Pipelines → java-board → Run，在 Run Templates 下点击 java-board-main，确认提示应用成功后点击 Run。也可以在 Run Template 列表中打开模板再点 Run。默认构建 main 当前提交。如需复现旧版本，把 git-revision 改为原执行的完整提交号。
+
+模板带入七个参数和七个工作区。五个任务分别通过 taskRunSpecs 绑定 java-ci 和 Maven 缓存所在节点，避免从 Run 弹窗选模板时丢失全局配置。已有同名模板会保留，部署不会自动触发模板。
