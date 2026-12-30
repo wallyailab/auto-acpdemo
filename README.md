@@ -1,8 +1,8 @@
 # ACP 演示环境部署指南
 
-首次使用请先按[安装与本机配置](SETUP.md)准备两个 Skill。连接公司 VPN 后，可以直接对 AI 说
+连接公司 VPN 后，可以直接对 AI 说：
 
-> 部署一套全新的 ACP 4.5.2，安装容器、DevOps 和 ServiceMesh 三套 Demo，暂不安装日志。完成后给我控制台、Web、Java 发布看板和 Kiali 拓扑链接。
+> 部署一套全新的 ACP 4.5.2，安装容器、DevOps 和 ServiceMesh 三套 Demo。完成后给我控制台、Web、Java 发布看板和 Kiali 拓扑链接。
 
 ## 目前支持哪些 Demo？
 
